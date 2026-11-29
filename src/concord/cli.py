@@ -174,7 +174,14 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="apply decisions.json to the spec and rewrite the outputs (no model call)",
     )
-    sub.add_parser("mcp", help="run a read-only MCP server on stdio (needs the mcp extra)")
+    mc = sub.add_parser("mcp", help="run a read-only MCP server on stdio (needs the mcp extra)")
+    mc.add_argument(
+        "--library",
+        action="append",
+        default=[],
+        metavar="DIR",
+        help="a folder of spec.json files to answer questions across (repeatable)",
+    )
     sub.add_parser("schema", help="print the IR JSON Schema")
     args = ap.parse_args(argv)
 
@@ -291,7 +298,7 @@ def main(argv: list[str] | None = None) -> int:
         elif args.cmd == "mcp":
             from concord.mcp_server import serve
 
-            serve()
+            serve([Path(d) for d in args.library])
         elif args.cmd == "library":
             paths = [*args.specs]
             if args.from_corpus:

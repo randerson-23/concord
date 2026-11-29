@@ -374,3 +374,17 @@ never served), so `..` and symlinks out give 404. `POST /decide` stamps `at` as 
 rewrites `decisions.json` atomically with every other key unchanged. `POST /apply` runs
 `apply_to_folder`; both POSTs answer 303 so a reload does not resubmit. The page is plain forms, no
 JavaScript. No new dependency.
+
+## D34 · 2026-11-29 · MCP across a library: load once, no path arguments
+
+`concord mcp --library DIR` reads every `spec.json` under each DIR once at start-up (sidecars
+`lint.json` and `review.json` via `library.entry_for`, D27). A file that does not parse, or that
+resolves outside its library root through a symlink, is skipped and reported by `list_specs`; it is
+never fatal. The four library tools take names, never paths (`get_strategy(provider, name)`), so a
+caller cannot reach a file outside the roots; a provider like `../x` is just an unknown provider.
+Results use paths relative to the root (prefixed with the root's folder name when several roots are
+given). `find_parameter` matches a name by case-insensitive substring and a digit-only query as an
+exact FIX tag, capped at 200 hits with `truncated`. `compare_strategies` builds a parameter-by-provider
+matrix (matching strategy name or label, any case) and lists tag and type disagreements. Ordering is
+the library sort of D27, so output is byte-identical between calls. Without `--library` the tools
+answer with how to start the server. No new dependency.

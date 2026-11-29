@@ -457,7 +457,7 @@ Every item must leave `uv run ruff check .`, `uv run ruff format --check .` and
     every request (403), 64 KiB body cap (413), unknown card, decision, reviewer or field (400, names
     the field), 404 otherwise. Tests: `tests/test_review_server.py` (all of it through `handle`, plus
     one real-socket GET and POST). Follow-up: none required; a "restore dropped fact" hint on cards.
-17b. `todo` **MCP server, part 2: ask across the spec library.** (Added 2026-11-29.) The review
+17b. `done 2026-11-29` **MCP server, part 2: ask across the spec library.** (Added 2026-11-29.) The review
     screen (16a–16d) is done. Until the key reaches the Worker (STATUS 8), the most valuable
     key-free work is the "publish, then converse" half of the free tier (business plan §6, §8).
     17a answers questions about one spec. An OMS engineer's real question spans brokers: "which
@@ -488,6 +488,13 @@ Every item must leave `uv run ruff check .`, `uv run ruff format --check .` and
     tag disagreement; a malformed `spec.json` is skipped and listed; a `../` provider or path is
     refused; output is byte-identical over two calls; and one test goes through the MCP stdio
     transport, as 17a's does, for `list_specs`.
+    Done (decision D34): `concord mcp --library DIR` (repeatable) loads every `spec.json` under DIR
+    once, with `lint.json` and `review.json` beside it; unreadable files are skipped and listed.
+    New module `concord.mcp_library` with `list_specs`, `find_parameter`, `compare_strategies`,
+    `get_strategy` (plain functions, tested without transport). README section added. Tests:
+    `tests/test_mcp_library.py` (three synthetic providers: name and tag search, tag disagreement,
+    skipped file, `../` provider refused, no library, determinism, a symlink out skipped, stdio smoke
+    test) and the 17a smoke test now expects eight tools. No new dependency.
 17. `todo` MCP server, later parts: write-side tools (convert, review decisions) once hosted (18).
 18. `todo` Hosted spec portal with change-watch alerts.
 

@@ -6,11 +6,12 @@
 
 ## Last run
 
-**2026-11-28 (daily firing) — the review server (backlog 16d, D33).** Worker finished the review
-screen: `concord review OUT_DIR --serve` serves the side-by-side page with Accept, Reject and Correct
-forms, records decisions in `decisions.json`, and one button applies them and rebuilds the outputs.
-It listens on 127.0.0.1 only and needs a random token on every request. PR #22 is still unmerged
-(Needs owner 9); the API key is still not visible here (Needs owner 8). No new dependency.
+**2026-11-29 (daily firing) — MCP across the spec library (backlog 17b, D34).** Worker added
+`concord mcp --library DIR` and four tools (`list_specs`, `find_parameter`, `compare_strategies`,
+`get_strategy`), so an assistant can answer "which brokers' VWAP take MaxPctVolume, and on which tag?"
+across every converted spec. Tools take no paths and unreadable specs are skipped and listed. PR #22
+is still unmerged (Needs owner 9); the API key is still not visible here (Needs owner 8). No new
+dependency.
 
 ## Needs owner
 

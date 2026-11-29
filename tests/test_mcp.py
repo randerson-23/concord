@@ -120,7 +120,7 @@ def test_bad_paths_give_errors_not_tracebacks(tmp_path: Path) -> None:
         load_spec(str(xxe))
 
 
-def test_stdio_smoke_lists_the_four_tools(dicts: Path, tmp_path: Path) -> None:
+def test_stdio_smoke_lists_the_tools(dicts: Path, tmp_path: Path) -> None:
     pytest.importorskip("mcp")
     from mcp import Client
     from mcp.client.stdio import StdioServerParameters
@@ -138,5 +138,14 @@ def test_stdio_smoke_lists_the_four_tools(dicts: Path, tmp_path: Path) -> None:
             return sorted(t.name for t in tools.tools), json.dumps(res.model_dump(mode="json"))
 
     names, text = asyncio.run(asyncio.wait_for(go(), 60))
-    assert names == ["describe_spec", "diff_specs", "fix_field", "lint_spec"]
+    assert names == [
+        "compare_strategies",
+        "describe_spec",
+        "diff_specs",
+        "find_parameter",
+        "fix_field",
+        "get_strategy",
+        "lint_spec",
+        "list_specs",
+    ]
     assert "TargetStrategy" in text

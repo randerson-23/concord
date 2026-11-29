@@ -52,6 +52,16 @@ uv sync --extra mcp
 claude mcp add concord -- uv run --extra mcp concord mcp      # Claude Code
 ```
 
+Add `--library DIR` (repeatable) to ask across many specs: DIR is a folder tree of `spec.json`
+files, such as `corpus/out` after `concord corpus convert`. Four more tools then answer questions like
+"which of my brokers' VWAP strategies take a MaxPctVolume, and on which tag?": `list_specs`,
+`find_parameter`, `compare_strategies` and `get_strategy`. Tools take no file paths, so nothing
+outside the library folders can be reached.
+
+```sh
+claude mcp add concord -- uv run --extra mcp concord mcp --library corpus/out
+```
+
 Claude Desktop (`claude_desktop_config.json`):
 
 ```json

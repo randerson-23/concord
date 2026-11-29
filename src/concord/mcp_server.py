@@ -7,9 +7,10 @@ Needs the optional ``mcp`` extra (``uv sync --extra mcp``). The tool logic lives
 from __future__ import annotations
 
 import json
+from pathlib import Path
 from typing import Any
 
-from concord import mcp_tools
+from concord import mcp_library, mcp_tools
 from concord.mcp_tools import ToolError
 
 INSTRUCTIONS = (
@@ -27,7 +28,7 @@ def _run(fn: Any, *args: Any) -> str:
     return result["summary"] + "\n" + json.dumps(result["data"], indent=2, ensure_ascii=False)
 
 
-def build_server() -> Any:
+def build_server(libraries: list[Path] | None = None) -> Any:
     try:
         from mcp.server.mcpserver import MCPServer
     except ImportError as exc:  # pragma: no cover - depends on the environment
@@ -36,6 +37,7 @@ def build_server() -> Any:
             "'concord[mcp]')"
         ) from exc
     server = MCPServer("concord", instructions=INSTRUCTIONS)
+    library = mcp_library.SpecLibrary.load(libraries) if libraries else None
 
     @server.tool()
     def fix_field(tag: int, fix_version: str = "latest") -> str:
@@ -57,8 +59,28 @@ def build_server() -> Any:
         """List a spec file's strategies, parameters, FIX tags and citations."""
         return _run(mcp_tools.describe_spec, path)
 
+    @server.tool()
+    def list_specs() -> str:
+        """List the specs in the loaded library (needs `concord mcp --library DIR`)."""
+        return _run(mcp_library.list_specs, library)
+
+    @server.tool()
+    def find_parameter(query: str, strategy: str | None = None) -> str:
+        """Find parameters across the library by name (substring) or FIX tag (digits)."""
+        return _run(mcp_library.find_parameter, library, query, strategy)
+
+    @server.tool()
+    def compare_strategies(names: list[str]) -> str:
+        """Compare same-named strategies across providers: parameters, tags, disagreements."""
+        return _run(mcp_library.compare_strategies, library, names)
+
+    @server.tool()
+    def get_strategy(provider: str, name: str) -> str:
+        """Return one provider's strategy in full, with citations."""
+        return _run(mcp_library.get_strategy, library, provider, name)
+
     return server
 
 
-def serve() -> None:
-    build_server().run("stdio")
+def serve(libraries: list[Path] | None = None) -> None:
+    build_server(libraries).run("stdio")
