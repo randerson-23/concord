@@ -457,7 +457,38 @@ Every item must leave `uv run ruff check .`, `uv run ruff format --check .` and
     every request (403), 64 KiB body cap (413), unknown card, decision, reviewer or field (400, names
     the field), 404 otherwise. Tests: `tests/test_review_server.py` (all of it through `handle`, plus
     one real-socket GET and POST). Follow-up: none required; a "restore dropped fact" hint on cards.
-17. `todo` MCP server: FIX repository lookups plus the public spec library.
+17b. `todo` **MCP server, part 2: ask across the spec library.** (Added 2026-11-29.) The review
+    screen (16a–16d) is done. Until the key reaches the Worker (STATUS 8), the most valuable
+    key-free work is the "publish, then converse" half of the free tier (business plan §6, §8).
+    17a answers questions about one spec. An OMS engineer's real question spans brokers: "which
+    of my brokers' VWAP strategies take a MaxPctVolume, and on which tag?" or "who uses custom
+    tag 7xxx?". `concord library` folders already hold the specs (D27); this exposes them.
+    Do this:
+    - `concord mcp --library DIR` (optional, may repeat). Read every `spec.json` under DIR with
+      its `lint.json` and `review.json` sidecars, reusing `library.entry_for`/`_read_list`. Load
+      once at start-up; a malformed file is skipped and reported by `list_specs`, never fatal.
+    - Four new read-only tools in `mcp_tools.py`, each a plain function tested without transport:
+      - `list_specs()`: provider, title/version, strategy count, cited/total (`fact_counts`), open
+        review count, and the spec's library-relative path, sorted as D27.
+      - `find_parameter(query, strategy=None)`: case-insensitive match on parameter name or exact
+        FIX tag (an int query means a tag). Return each hit with provider, strategy, wire value,
+        tag, type, required, enum values, and its first citation (page and quote) or "human-verified".
+        Cap at 200 hits with a `truncated` flag.
+      - `compare_strategies(names)`: for a list of strategy names (case-insensitive, across
+        providers), a parameter-by-provider matrix: which providers have the parameter, the
+        tag each uses, and where tags or types disagree. Deterministic order.
+      - `get_strategy(provider, name)`: the full strategy as IR JSON plus its citations.
+    - Paths in results stay relative to the library root, and no tool accepts a path outside a
+      `--library` root. With no `--library`, the new tools return a clear error saying how to
+      start the server with one. No new dependency (the `mcp` extra already exists, D28).
+    - README: one paragraph with an example question and the `claude mcp add` line with `--library`.
+    Acceptance: a synthetic library of three providers written by the test, each with two
+    strategies, including one shared parameter on different tags and one custom tag. Test that
+    `find_parameter` by name and by tag finds the right hits; `compare_strategies` flags the
+    tag disagreement; a malformed `spec.json` is skipped and listed; a `../` provider or path is
+    refused; output is byte-identical over two calls; and one test goes through the MCP stdio
+    transport, as 17a's does, for `list_specs`.
+17. `todo` MCP server, later parts: write-side tools (convert, review decisions) once hosted (18).
 18. `todo` Hosted spec portal with change-watch alerts.
 
 ## Owner items
