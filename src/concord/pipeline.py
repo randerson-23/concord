@@ -16,7 +16,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from concord.corpus import DEFAULT_CACHE, CorpusError, doc_path, load_sources
+from concord.corpus import DEFAULT_CACHE, CorpusError, doc_path, load_sources, text_signature
 from concord.extract import Backend, ExtractionResult, extract_spec
 from concord.fixatdl import write_fixatdl
 from concord.fixdict import dictionary_path, load_dictionary
@@ -121,7 +121,13 @@ def convert_source(
     _write(out / "strategies.xml", write_fixatdl(spec))
     _write(out / "orchestra.xml", write_orchestra(spec).xml)
     write_site(spec, out / "site")
-    source_info = {"id": source_id, "kind": entry["kind"], "path": str(path)}
+    text_sha, _ = text_signature(entry["kind"], path.read_bytes())
+    source_info = {
+        "id": source_id,
+        "kind": entry["kind"],
+        "path": str(path),
+        "text_sha256": text_sha,  # lets `corpus watch` tell when this output went stale
+    }
     _write(out / "source.json", json.dumps(source_info, indent=2) + "\n")
     _write(out / "lint.json", json.dumps([f.to_dict() for f in findings], indent=2) + "\n")
     _write(out / "review.json", json.dumps(review, indent=2) + "\n")

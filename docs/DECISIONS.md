@@ -398,3 +398,19 @@ only when all of these hold: local ruff and pytest are green; `ci.yml` was trigg
 `workflow_dispatch` and succeeded on the pushed head; the PR head SHA equals local `dev` HEAD (passed as
 `expectedHeadSha`). If any fails, it does not merge and records why under *Needs owner*. Nothing else
 changes: no direct pushes to `main`, and decisions in this file are still the owner's to reverse.
+
+## D36 · 2026-11-30 · Change-watch compares text, not bytes
+
+`concord corpus watch` makes one conditional GET per cached `use: ok` pdf/html source (`If-None-Match`
+and `If-Modified-Since` from `meta.json`; no retry, same user agent; D22's blocked checks apply). The
+"text signature" is the SHA-256 of whitespace-collapsed text: pypdf plain text per page for a PDF, the
+`plan` HTML parser for HTML, so a PDF regenerated with new timestamps is `restamped` (new bytes kept, no
+history entry, no event alert) and only a text difference is `changed`. A change copies the old document
+and meta to `history/<old sha256>.<ext>` / `.meta.json`, and `watch.json` gets an event
+(`id`, `at`, `status`, shas, page counts); events are only added for changed, restamped, gone and blocked,
+so rerunning against an unchanged server writes identical bytes. 304 is `unchanged`; 404 or 410 is
+`gone`; 403, a challenge page or other errors are `blocked`, and the cache is left untouched in both.
+`http_get` returns `(status, content type, body, validators)`. `corpus convert` records `text_sha256`
+in `source.json`; a spec whose recorded text differs from the cached text is reported stale (an older
+output without it is stale only on the run that saw the change). The command exits 0: alerts come from
+the report and `watch.json`, not the exit code. No new dependency.

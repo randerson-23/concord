@@ -496,7 +496,7 @@ Every item must leave `uv run ruff check .`, `uv run ruff format --check .` and
     skipped file, `../` provider refused, no library, determinism, a symlink out skipped, stdio smoke
     test) and the 17a smoke test now expects eight tools. No new dependency.
 17. `todo` MCP server, later parts: write-side tools (convert, review decisions) once hosted (18).
-18a. `todo` **Change-watch, part 1: `concord corpus watch` finds which public specs changed.**
+18a. `done 2026-11-30` **Change-watch, part 1: `concord corpus watch` finds which public specs changed.**
     (Added 2026-11-30.) 17b is done and `main` is current: D35 lets the Worker merge. The rest of
     the product surface (17 write tools, a hosted portal) needs hosting and the owner's go-ahead
     after STATUS 2. Change-watch is the paid hook in the business plan ("broker changed their spec,
@@ -531,6 +531,15 @@ Every item must leave `uv run ruff check .`, `uv run ruff format --check .` and
       from the `at` stamps, which the test injects;
     - the conditional headers are sent when stored.
     No new dependency.
+    Done (decision D36): `concord corpus watch [ID ...]` and `concord.watch` (`watch_sources`). One
+    conditional GET per eligible cached source; `http_get` now takes request headers and returns the
+    response's `etag`/`last-modified`, which `corpus fetch` stores in `meta.json` together with
+    `text_sha256` and `pages`. Statuses: changed, restamped, unchanged, blocked, gone (and skipped).
+    A change moves the old copy and meta to `history/<old sha256>.*`, appends an event to
+    `corpus/cache/watch.json`, and rewrites `corpus/cache/watch.html`. A converted spec is "stale" when
+    `source.json` (now carrying `text_sha256`) differs from the current text. Tests:
+    `tests/test_watch.py` (all five outcomes, history, conditional headers, stale, identical reruns,
+    CLI). Existing `test_corpus.py` stub updated for the new `http_get` shape. No new dependency.
 18b. `todo` Change-watch, part 2: on `changed`, re-extract (needs key, 26b) and run `concord diff`
     old vs new spec, then put the D9 breaking/non-breaking report in the alert.
 18. `todo` Hosted spec portal with change-watch alerts (needs hosting decision; after STATUS 2).
