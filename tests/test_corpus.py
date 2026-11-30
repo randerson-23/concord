@@ -30,9 +30,9 @@ class FakeNet:
         self.responses = responses
         self.calls: list[str] = []
 
-    def __call__(self, url: str, timeout: float = 60.0):
+    def __call__(self, url: str, timeout: float = 60.0, headers: dict | None = None):
         self.calls.append(url)
-        return self.responses[url]
+        return (*self.responses[url], {})
 
 
 @pytest.fixture

@@ -6,7 +6,8 @@ is written into the repo outside the cache). One request per source per run, no 
 header tricks: a refusal or a bot-challenge page is reported as ``blocked`` and skipped.
 ``plan`` sizes what was fetched and estimates the extraction cost.
 
-The network sits behind one function, :func:`http_get`, so tests replace it.
+The network sits behind one function, :func:`http_get`, so tests replace it. Change detection
+(``concord corpus watch``) is in :mod:`concord.watch`.
 """
 
 from __future__ import annotations
@@ -40,14 +41,28 @@ class CorpusError(ValueError):
     """A bad corpus request, such as an unknown source id."""
 
 
-def http_get(url: str, timeout: float = 60.0) -> tuple[int, str, bytes]:
-    """One GET: (status, content type, body). The only place the network is touched."""
-    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+def _validators(headers: Any) -> dict[str, str]:
+    """The cache validators of a response, with lower-case names."""
+    got = {k.lower(): v for k, v in headers.items()} if headers else {}
+    return {k: got[k] for k in ("etag", "last-modified") if k in got}
+
+
+def http_get(
+    url: str, timeout: float = 60.0, headers: dict[str, str] | None = None
+) -> tuple[int, str, bytes, dict[str, str]]:
+    """One GET: (status, content type, body, validators). The only place the network is touched.
+
+    ``headers`` adds request headers (``If-None-Match``, ``If-Modified-Since``); the validators
+    returned are the response's ``etag`` and ``last-modified`` when it sent them.
+    """
+    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, **(headers or {})})
     try:
         with urllib.request.urlopen(request, timeout=timeout) as resp:
-            return resp.status, resp.headers.get("Content-Type", ""), resp.read()
+            ctype = resp.headers.get("Content-Type", "")
+            return resp.status, ctype, resp.read(), _validators(resp.headers)
     except urllib.error.HTTPError as exc:
-        return exc.code, exc.headers.get("Content-Type", "") if exc.headers else "", b""
+        ctype = exc.headers.get("Content-Type", "") if exc.headers else ""
+        return exc.code, ctype, b"", _validators(exc.headers)
 
 
 @dataclass(frozen=True)
@@ -96,15 +111,55 @@ def _check(kind: str, status: int, body: bytes) -> str | None:
     return None
 
 
-def _write_meta(directory: Path, entry: dict[str, Any], body: bytes, fetched_at: str) -> None:
-    meta = {
+def text_signature(kind: str, body: bytes) -> tuple[str | None, int | None]:
+    """(sha256 of the normalised text, page count) of a document; (None, None) if unreadable.
+
+    Text, not bytes: a PDF regenerated with new timestamps has the same signature. PDFs use pypdf's
+    plain text per page; HTML uses the same parser as ``plan``. Whitespace is collapsed.
+    """
+    try:
+        if kind == "pdf":
+            import io
+
+            from pypdf import PdfReader
+
+            from concord.pdf import normalize
+
+            reader = PdfReader(io.BytesIO(body))
+            pages = [normalize(p.extract_text() or "") for p in reader.pages]
+            text = "\n".join(pages)
+            count: int | None = len(pages)
+        else:
+            parser = _Text()
+            parser.feed(body.decode("utf-8", errors="replace"))
+            text, count = " ".join(parser.parts), None
+    except Exception:  # an unreadable document has no signature; callers treat that as unknown
+        return None, None
+    collapsed = re.sub(r"\s+", " ", text).strip()
+    return hashlib.sha256(collapsed.encode("utf-8")).hexdigest(), count
+
+
+def _write_meta(
+    directory: Path,
+    entry: dict[str, Any],
+    body: bytes,
+    fetched_at: str,
+    validators: dict[str, str] | None = None,
+) -> None:
+    text_sha, pages = text_signature(entry["kind"], body)
+    meta: dict[str, Any] = {
         "id": entry["id"],
         "url": entry["url"],
         "kind": entry["kind"],
         "fetched_at": fetched_at,
         "sha256": hashlib.sha256(body).hexdigest(),
         "bytes": len(body),
+        "text_sha256": text_sha,
+        "pages": pages,
     }
+    for key, name in (("etag", "etag"), ("last-modified", "last_modified")):
+        if validators and key in validators:
+            meta[name] = validators[key]
     (directory / "meta.json").write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
 
 
@@ -129,14 +184,15 @@ def fetch_sources(
                 _write_meta(target.parent, entry, target.read_bytes(), stamp)
             results.append(FetchResult(sid, "cached"))
             continue
-        status, _content_type, body = http_get(entry["url"])
+        status, _content_type, body, validators = http_get(entry["url"])
         problem = _check(entry["kind"], status, body)
         if problem:
             results.append(FetchResult(sid, "blocked", problem))
             continue
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(body)
-        _write_meta(target.parent, entry, body, datetime.now(UTC).isoformat(timespec="seconds"))
+        stamp = datetime.now(UTC).isoformat(timespec="seconds")
+        _write_meta(target.parent, entry, body, stamp, validators)
         results.append(FetchResult(sid, "fetched", f"{len(body)} bytes"))
     return results
 

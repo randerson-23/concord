@@ -31,6 +31,7 @@ from concord.pipeline import DEFAULT_OUT, convert_source
 from concord.review import build_review
 from concord.site import write_site
 from concord.verify import verify_spec
+from concord.watch import watch_sources
 
 
 def _is_html(path: str) -> bool:
@@ -139,6 +140,11 @@ def main(argv: list[str] | None = None) -> int:
         cp.add_argument("--cache-dir", default=str(DEFAULT_CACHE))
         if name == "plan":
             cp.add_argument("--price-per-mtok", type=float, help="price per million input tokens")
+    wt = cosub.add_parser("watch", help="check cached sources for changed text (one GET each)")
+    wt.add_argument("ids", nargs="*", help="source ids (default: all)")
+    wt.add_argument("--sources", default=str(DEFAULT_SOURCES))
+    wt.add_argument("--cache-dir", default=str(DEFAULT_CACHE))
+    wt.add_argument("--out-dir", default=str(DEFAULT_OUT), help="where convert outputs are")
     cv = cosub.add_parser(
         "convert", help="extract, verify, lint and write every output for a source"
     )
@@ -252,6 +258,12 @@ def main(argv: list[str] | None = None) -> int:
                 print(done.review_text())
                 return 2 if done.review else 0
             sources = load_sources(args.sources)
+            if args.corpus_cmd == "watch":
+                found = watch_sources(sources, args.cache_dir, args.ids, out_root=args.out_dir)
+                print("\n".join(r.to_text() for r in found))
+                tally = Counter(r.status for r in found)
+                print(", ".join(f"{n} {k}" for k, n in sorted(tally.items())))
+                return 0
             if args.corpus_cmd == "fetch":
                 results = fetch_sources(sources, args.cache_dir, args.ids)
                 print("\n".join(r.to_text() for r in results))

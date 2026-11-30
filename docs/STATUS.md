@@ -6,12 +6,11 @@
 
 ## Last run
 
-**2026-11-29 (daily firing) — MCP across the spec library (backlog 17b, D34).** Worker added
-`concord mcp --library DIR` and four tools (`list_specs`, `find_parameter`, `compare_strategies`,
-`get_strategy`), so an assistant can answer "which brokers' VWAP take MaxPctVolume, and on which tag?"
-across every converted spec. Tools take no paths and unreadable specs are skipped and listed. PR #22
-is still unmerged (Needs owner 9); the API key is still not visible here (Needs owner 8). No new
-dependency.
+**2026-11-30 (daily firing) — change-watch detection (backlog 18a, D36).** Worker built `concord corpus
+watch`: it checks each cached public spec with one conditional request, tells a real text change from a
+regenerated file, keeps the old copy under `history/`, records events in `corpus/cache/watch.json`
+and writes `watch.html`, and flags converted specs that are now stale. Re-extraction on a change
+(18b) needs the API key (Needs owner 8). Per D35 the Worker merges its own PR. No new dependency.
 
 ## Needs owner
 
