@@ -388,3 +388,13 @@ exact FIX tag, capped at 200 hits with `truncated`. `compare_strategies` builds 
 matrix (matching strategy name or label, any case) and lists tag and type disagreements. Ordering is
 the library sort of D27, so output is byte-identical between calls. Without `--library` the tools
 answer with how to start the server. No new dependency.
+
+## D35 · 2026-11-30 · Standing authority for the Worker to merge `dev` → `main`
+
+The owner told the Worker session directly: "Please merge on your own going forward." This restores D12
+for the Worker routine, whose prompt had said not to merge without the owner's word. Each run the Worker
+merges the one open `dev` → `main` PR with a **merge commit** (never squash or rebase, never force-push)
+only when all of these hold: local ruff and pytest are green; `ci.yml` was triggered on `dev` by
+`workflow_dispatch` and succeeded on the pushed head; the PR head SHA equals local `dev` HEAD (passed as
+`expectedHeadSha`). If any fails, it does not merge and records why under *Needs owner*. Nothing else
+changes: no direct pushes to `main`, and decisions in this file are still the owner's to reverse.

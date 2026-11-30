@@ -15,10 +15,11 @@ dependency.
 
 ## Needs owner
 
-9. **Merge PR #22 (`dev` → `main`).** The PM's backlog item 27 asks the Worker to merge per D12, but
-   the Worker routine's prompt says not to merge unless you tell the Worker directly. CI is green on
-   the pushed `dev` head. *Recommended one-word answer:* **Merge** (reply in the Worker session), or
-   merge it yourself on GitHub. *Blocks:* nothing in the build; `main` is behind `dev` by 25b, 25c and 11.
+9. ~~Merge PR #22.~~ *Resolved 2026-11-30:* the owner said **Merge** in the Worker session; PR #22
+   was merged with a merge commit (`2aa8afa`) after CI passed on its head (run #30). Until the owner
+   says otherwise, the Worker merges only when told directly in its session.
+   *Update 2026-11-30:* the owner then said "merge on your own going forward" (D35), so the Worker
+   merges the `dev` → `main` PR itself each run, as D12 and CLAUDE.md describe.
 
 Each item: the question, the recommended answer, what it blocks. Reply in the
 PR or edit this file.

@@ -185,7 +185,7 @@ Every item must leave `uv run ruff check .`, `uv run ruff format --check .` and
     `corpus/out/` is git-ignored. Tests: `tests/test_pipeline.py` (PDF and HTML replay, locators, lint
     error and unverified fact in `review.json`, byte-identical reruns, token cap, bad requests, CLI).
     Follow-up: 26b is the first live use (needs the key, STATUS 8).
-27. `blocked: the Worker routine prompt forbids merging without the owner's direct word (STATUS Needs owner 9)` `[safe]` **Ship the unmerged runs (D12).** PM check 2026-11-21: PR #22 (`dev` → `main`)
+27. `done 2026-11-30` `[safe]` **Ship the unmerged runs (D12).** PM check 2026-11-21: PR #22 (`dev` → `main`)
     has been open since 2026-11-19, and `main` is still at `d43b351` (2026-11-18). CI passed on
     `dev` head `8c56a3e` (run 44729408067). The 25b and 25c runs pushed but did not merge, and
     STATUS gives no reason. At the start of the firing, confirm the PR head SHA equals local
