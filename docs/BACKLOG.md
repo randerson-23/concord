@@ -495,7 +495,7 @@ Every item must leave `uv run ruff check .`, `uv run ruff format --check .` and
     `tests/test_mcp_library.py` (three synthetic providers: name and tag search, tag disagreement,
     skipped file, `../` provider refused, no library, determinism, a symlink out skipped, stdio smoke
     test) and the 17a smoke test now expects eight tools. No new dependency.
-17. `todo` MCP server, later parts: write-side tools (convert, review decisions) once hosted (18).
+17. `blocked: needs hosting (item 18)` MCP server, later parts: write-side tools (convert, review decisions) once hosted (18).
 18a. `done 2026-11-30` **Change-watch, part 1: `concord corpus watch` finds which public specs changed.**
     (Added 2026-11-30.) 17b is done and `main` is current: D35 lets the Worker merge. The rest of
     the product surface (17 write tools, a hosted portal) needs hosting and the owner's go-ahead
@@ -577,9 +577,9 @@ Every item must leave `uv run ruff check .`, `uv run ruff format --check .` and
     - An XXE payload and a billion-laughs payload are refused or inert.
     - `concord diff old.xml new.xml` works on two Orchestra files.
     - Add a DECISIONS entry. No new dependency (lxml is already in use).
-18b. `todo` Change-watch, part 2: on `changed`, re-extract (needs key, 26b) and run `concord diff`
+18b. `blocked: needs the API key (STATUS 8)` Change-watch, part 2: on `changed`, re-extract (needs key, 26b) and run `concord diff`
     old vs new spec, then put the D9 breaking/non-breaking report in the alert.
-18. `todo` Hosted spec portal with change-watch alerts (needs hosting decision; after STATUS 2).
+18. `blocked: hosting decision, after STATUS 2` Hosted spec portal with change-watch alerts (needs hosting decision; after STATUS 2).
 
 ## Owner items
 
