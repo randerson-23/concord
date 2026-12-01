@@ -6,11 +6,12 @@
 
 ## Last run
 
-**2026-11-30 (daily firing) — change-watch detection (backlog 18a, D36).** Worker built `concord corpus
-watch`: it checks each cached public spec with one conditional request, tells a real text change from a
-regenerated file, keeps the old copy under `history/`, records events in `corpus/cache/watch.json`
-and writes `watch.html`, and flags converted specs that are now stale. Re-extraction on a change
-(18b) needs the API key (Needs owner 8). Per D35 the Worker merges its own PR. No new dependency.
+**2026-12-01 (daily firing) — Orchestra reader (backlog 28, D37).** Worker built `read_orchestra`, so
+Concord can read back what it writes: the example fixture round-trips byte for byte, and `inspect`,
+`lint`, `diff`, `convert`, `site` and `library` now accept an Orchestra file (the format is sniffed from
+the root element). Unsupported content becomes a located warning, never a silent drop; hostile XML is
+inert. PR merged by the Worker under D35. The API key is still not visible here (Needs owner 8). No
+new dependency.
 
 ## Needs owner
 

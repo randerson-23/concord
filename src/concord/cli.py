@@ -3,10 +3,13 @@
 from __future__ import annotations
 
 import argparse
+import io
 import json
 import sys
 from collections import Counter
 from pathlib import Path
+
+from lxml import etree
 
 from concord.corpus import (
     DEFAULT_CACHE,
@@ -26,6 +29,7 @@ from concord.ir import AlgoSpec, SourceDocument
 from concord.library import entry_for, write_library
 from concord.lint import lint_spec
 from concord.orchestra import write_orchestra
+from concord.orchestra_read import read_orchestra
 from concord.pdf import Page, read_pdf
 from concord.pipeline import DEFAULT_OUT, convert_source
 from concord.review import build_review
@@ -42,10 +46,40 @@ def _read_pages(path: str) -> list[Page]:
     return read_html(path) if _is_html(path) else read_pdf(path)
 
 
+def _root_element(data: bytes) -> tuple[str, str | None]:
+    """(local name, namespace) of the document's root element, read without resolving anything."""
+    try:
+        stream = etree.iterparse(
+            io.BytesIO(data),
+            events=("start",),
+            resolve_entities=False,
+            no_network=True,
+            load_dtd=False,
+        )
+        for _, el in stream:
+            q = etree.QName(el)
+            return q.localname, q.namespace
+    except etree.XMLSyntaxError as exc:
+        raise ValueError(f"not well-formed XML: {exc}") from exc
+    raise ValueError("empty document; expected a FIXatdl or Orchestra file")
+
+
 def _load(path: str) -> AlgoSpec:
     p = Path(path)
     if p.suffix == ".json":
         return AlgoSpec.model_validate_json(p.read_text())
+    data = p.read_bytes()
+    local, ns = _root_element(data)
+    if local == "repository" and ns and "/orchestra/repository" in ns:
+        found = read_orchestra(data)
+        for w in found.warnings:
+            print(f"warning: {w}", file=sys.stderr)
+        return found.spec
+    if local != "Strategies":
+        raise ValueError(
+            f"{path}: root element <{local}>; expected FIXatdl <Strategies> or an "
+            "Orchestra <repository>"
+        )
     result = read_fixatdl_file(p)
     for w in result.warnings:
         print(f"warning: {w}", file=sys.stderr)

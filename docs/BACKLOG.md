@@ -540,7 +540,7 @@ Every item must leave `uv run ruff check .`, `uv run ruff format --check .` and
     `source.json` (now carrying `text_sha256`) differs from the current text. Tests:
     `tests/test_watch.py` (all five outcomes, history, conditional headers, stale, identical reruns,
     CLI). Existing `test_corpus.py` stub updated for the new `http_get` shape. No new dependency.
-28. `todo` **Orchestra reader: read an Orchestra 1.0 repository back into the IR.** (Added
+28. `done 2026-12-01` **Orchestra reader: read an Orchestra 1.0 repository back into the IR.** (Added
     2026-12-01.) Change-watch detection (18a) is done. What remains of change-watch (18b) and live
     extraction (26b) needs the API key (STATUS 8), and the portal (18) needs hosting. The reader is the
     missing input in the architecture diagram: Concord writes Orchestra but cannot read it, so it
@@ -577,6 +577,15 @@ Every item must leave `uv run ruff check .`, `uv run ruff format --check .` and
     - An XXE payload and a billion-laughs payload are refused or inert.
     - `concord diff old.xml new.xml` works on two Orchestra files.
     - Add a DECISIONS entry. No new dependency (lxml is already in use).
+    Done (decision D37): `concord.orchestra_read.read_orchestra(bytes) -> ReadResult` (hardened
+    parser, 50 MB cap, depth 100, 1.0 and 2026 namespaces) and `_load` now sniffs the root element, so
+    `inspect`, `lint`, `diff`, `convert`, `site` and `library` take an Orchestra file; an unknown root
+    is a clear error. The fixture round-trips byte-identically
+    (`write(read(write(spec))) == write(spec)`). Rules and "Not enforceable" annotations come back as
+    StrategyEdits through a small Score parser. Warnings name the location of anything unsupported.
+    Tests: `tests/test_orchestra_read.py`. Not carried by Orchestra, so not recovered: citations,
+    labels (other than code names), defaults, descriptions, layout, and which strategy owns a
+    957-group parameter. No new dependency.
 18b. `blocked: needs the API key (STATUS 8)` Change-watch, part 2: on `changed`, re-extract (needs key, 26b) and run `concord diff`
     old vs new spec, then put the D9 breaking/non-breaking report in the alert.
 18. `blocked: hosting decision, after STATUS 2` Hosted spec portal with change-watch alerts (needs hosting decision; after STATUS 2).
