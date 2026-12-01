@@ -495,7 +495,7 @@ Every item must leave `uv run ruff check .`, `uv run ruff format --check .` and
     `tests/test_mcp_library.py` (three synthetic providers: name and tag search, tag disagreement,
     skipped file, `../` provider refused, no library, determinism, a symlink out skipped, stdio smoke
     test) and the 17a smoke test now expects eight tools. No new dependency.
-17. `todo` MCP server, later parts: write-side tools (convert, review decisions) once hosted (18).
+17. `blocked: needs hosting (item 18)` MCP server, later parts: write-side tools (convert, review decisions) once hosted (18).
 18a. `done 2026-11-30` **Change-watch, part 1: `concord corpus watch` finds which public specs changed.**
     (Added 2026-11-30.) 17b is done and `main` is current: D35 lets the Worker merge. The rest of
     the product surface (17 write tools, a hosted portal) needs hosting and the owner's go-ahead
@@ -540,9 +540,55 @@ Every item must leave `uv run ruff check .`, `uv run ruff format --check .` and
     `source.json` (now carrying `text_sha256`) differs from the current text. Tests:
     `tests/test_watch.py` (all five outcomes, history, conditional headers, stale, identical reruns,
     CLI). Existing `test_corpus.py` stub updated for the new `http_get` shape. No new dependency.
-18b. `todo` Change-watch, part 2: on `changed`, re-extract (needs key, 26b) and run `concord diff`
+28. `done 2026-12-01` **Orchestra reader: read an Orchestra 1.0 repository back into the IR.** (Added
+    2026-12-01.) Change-watch detection (18a) is done. What remains of change-watch (18b) and live
+    extraction (26b) needs the API key (STATUS 8), and the portal (18) needs hosting. The reader is the
+    missing input in the architecture diagram: Concord writes Orchestra but cannot read it, so it
+    cannot check its own output, and it cannot lint, diff or render Orchestra files that other
+    tools produce (Orchestra Server, Log2Orchestra; see `docs/research/competitors.md`). It needs
+    no API key.
+    Do this:
+    - `concord.orchestra_read.read_orchestra(data: bytes) -> ReadResult(spec, warnings)`, built
+      the same way as `fixatdl/read.py`: an lxml parser with `resolve_entities=False`,
+      `no_network=True` and `load_dtd=False`, plus bounded depth and size.
+    - Read the subset the writer emits (D17–D19):
+      - each `NewOrderSingle` scenario becomes a Strategy, with its wire value taken from the
+        identifier `fieldRef presence="constant"`;
+      - fields, data types and code sets become Parameters with their tags, types and enum
+        values;
+      - `presence="required"` becomes required;
+      - the two D19 `when` rule shapes become StrategyEdits again;
+      - writer annotations come back as the documentation they came from.
+    - Anything else (other messages, components, groups, rules outside D19) is kept as a warning
+      that names its location, for example `message[@name='NewOrderSingle'][@scenario='X']/
+      fieldRef[@id='9999']: unsupported rule kept as warning`. Never drop it silently.
+    - Accept both the 1.0 namespace and the 1.1 release-candidate namespace (`2026`) on input,
+      and say which one in a warning. The writer stays on 1.0 (D17).
+    - CLI: `_load` picks a reader by sniffing the root element and namespace, not the file
+      extension, so `inspect`, `lint`, `diff`, `convert --to fixatdl|json|site` and `library`
+      all take an Orchestra file. Reject unknown roots with a clear error.
+    Acceptance:
+    - Round trip on the existing synthetic fixture(s): `write_orchestra(read(write_orchestra(spec)))`
+      is byte-identical to `write_orchestra(spec)`, and the IR matches field for field
+      (citations aside, which Orchestra does not carry; say so in the DECISIONS entry).
+    - FIXatdl → Orchestra → IR → FIXatdl keeps strategies, tags, types, enums and the D19 edits.
+    - A hand-written synthetic Orchestra file with an unsupported component and an unknown rule
+      reads with warnings and does not crash.
+    - An XXE payload and a billion-laughs payload are refused or inert.
+    - `concord diff old.xml new.xml` works on two Orchestra files.
+    - Add a DECISIONS entry. No new dependency (lxml is already in use).
+    Done (decision D37): `concord.orchestra_read.read_orchestra(bytes) -> ReadResult` (hardened
+    parser, 50 MB cap, depth 100, 1.0 and 2026 namespaces) and `_load` now sniffs the root element, so
+    `inspect`, `lint`, `diff`, `convert`, `site` and `library` take an Orchestra file; an unknown root
+    is a clear error. The fixture round-trips byte-identically
+    (`write(read(write(spec))) == write(spec)`). Rules and "Not enforceable" annotations come back as
+    StrategyEdits through a small Score parser. Warnings name the location of anything unsupported.
+    Tests: `tests/test_orchestra_read.py`. Not carried by Orchestra, so not recovered: citations,
+    labels (other than code names), defaults, descriptions, layout, and which strategy owns a
+    957-group parameter. No new dependency.
+18b. `blocked: needs the API key (STATUS 8)` Change-watch, part 2: on `changed`, re-extract (needs key, 26b) and run `concord diff`
     old vs new spec, then put the D9 breaking/non-breaking report in the alert.
-18. `todo` Hosted spec portal with change-watch alerts (needs hosting decision; after STATUS 2).
+18. `blocked: hosting decision, after STATUS 2` Hosted spec portal with change-watch alerts (needs hosting decision; after STATUS 2).
 
 ## Owner items
 

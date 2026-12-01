@@ -414,3 +414,21 @@ so rerunning against an unchanged server writes identical bytes. 304 is `unchang
 in `source.json`; a spec whose recorded text differs from the cached text is reported stale (an older
 output without it is stale only on the run that saw the change). The command exits 0: alerts come from
 the report and `watch.json`, not the exit code. No new dependency.
+
+## D37 · 2026-12-01 · Orchestra reader reads exactly what the writer writes, and warns about the rest
+
+`read_orchestra` inverts D17-D19. Strategies come from `NewOrderSingle` messages that have a
+`scenario` (name = scenario); the first `fieldRef` must be the constant identifier (wire value and
+`strategy_identifier_tag`); other `fieldRef`s become parameters (name and type from the field, enum
+values from its code set with the code name as label unless it is the writer's `Code_<value>` fallback,
+`required`, `constant`, `minInclusive`, `maxInclusive`). `OrderCancelReplaceRequest` scenarios set
+`mutable_on_cxl_rpl=False`. Fields named `StrategyVersionIdentifier` and `StrategyDraftFlag` give the
+two optional tags. A presence rule (`when` = `!(C)`) becomes `F NX|EX OR C` and the writer's "Not
+enforceable in Orchestra 1.0: <message> Valid when: <Score>" annotation becomes a StrategyEdit; both go
+through a recursive-descent parser for the Score subset `concord.score` prints. Identifiers that are not
+parameters of the strategy come back as `FIX_<name>`. XOR was printed as an expansion and returns as
+AND/OR/NOT, so the IR can differ from the original while the written bytes do not. Rule edits have no
+message in Orchestra, so the rule's name is used. Anything else (other messages, components, other
+groups, unknown rules, undefined or duplicate fieldRefs, no Score form) is a warning that names its
+location. A 2026-namespace repository is read as the same subset with a warning. `cli._load` sniffs the
+root element (`Strategies` or `repository`) instead of trusting the extension. No new dependency.
