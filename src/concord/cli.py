@@ -34,6 +34,7 @@ from concord.pdf import Page, read_pdf
 from concord.pipeline import DEFAULT_OUT, convert_source
 from concord.review import build_review
 from concord.site import write_site
+from concord.tables import audit_fields, audit_html, extract_fields, fields_json
 from concord.verify import verify_spec
 from concord.watch import watch_sources
 
@@ -214,6 +215,12 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="apply decisions.json to the spec and rewrite the outputs (no model call)",
     )
+    tb = sub.add_parser("tables", help="extract FIX field tables from a PDF or HTML, no model call")
+    tb.add_argument("source", help="a PDF or HTML specification")
+    tb.add_argument("--source-id", required=True, help="source id used in citations")
+    tb.add_argument("--fix-version", choices=["4.2", "4.4", "latest"], default="latest")
+    tb.add_argument("--dict-dir", help="directory holding the Orchestra dictionary files")
+    tb.add_argument("--out", help="write fields.json here and audit.html beside it")
     mc = sub.add_parser("mcp", help="run a read-only MCP server on stdio (needs the mcp extra)")
     mc.add_argument(
         "--library",
@@ -341,6 +348,28 @@ def main(argv: list[str] | None = None) -> int:
             else:
                 files = build_review(args.out_dir, args.source)
                 print(f"wrote {len(files)} files to {Path(args.out_dir) / 'review'}")
+        elif args.cmd == "tables":
+            report = extract_fields(_read_pages(args.source), args.source_id)
+            dictionary = None
+            try:
+                dictionary = load_dictionary(dictionary_path(args.fix_version, args.dict_dir))
+            except ValueError as exc:  # no dictionary fetched: audit only what needs none
+                print(f"note: dictionary audit skipped: {exc}", file=sys.stderr)
+            findings = audit_fields(report.facts, dictionary)
+            if args.out:
+                out = Path(args.out)
+                out.write_text(fields_json(report, findings), encoding="utf-8")
+                title = f"Field audit: {args.source_id}"
+                out.with_name("audit.html").write_text(
+                    audit_html(report, findings, title), encoding="utf-8"
+                )
+            s = report.to_dict()
+            print(
+                f"{s['facts']} fields from {s['tables']} tables ({s['rows_seen']} rows; "
+                f"{s['skipped_non_integer']} non-integer tags, {s['unquoted']} unverifiable quotes)"
+            )
+            kinds = Counter(f.kind for f in findings)
+            print("audit: " + (", ".join(f"{n} {k}" for k, n in sorted(kinds.items())) or "clean"))
         elif args.cmd == "mcp":
             from concord.mcp_server import serve
 
