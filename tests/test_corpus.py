@@ -167,3 +167,27 @@ def test_load_sources_rejects_a_bad_file(tmp_path: Path) -> None:
 def test_the_real_sources_file_parses() -> None:
     sources = load_sources(Path(__file__).parents[1] / "corpus" / "sources.yaml")
     assert len(sources) >= 25 and all("id" in s and "url" in s for s in sources)
+
+
+def test_a_refused_host_is_blocked_and_the_run_continues(tmp_path: Path, monkeypatch) -> None:
+    import urllib.error
+    import urllib.request
+
+    def fake_urlopen(request, timeout=60.0):
+        if "refused" in request.full_url:
+            raise urllib.error.URLError("Tunnel connection failed: 403 Forbidden")
+        raise OSError("connection reset")
+
+    monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
+    results = fetch_sources([_src("refused"), _src("reset")], tmp_path)
+    assert [(r.id, r.status) for r in results] == [("refused", "blocked"), ("reset", "blocked")]
+    assert "network error (Tunnel connection failed: 403 Forbidden)" in results[0].detail
+    assert "network error (connection reset)" in results[1].detail
+    assert not (tmp_path / "refused").exists()
+
+
+def test_a_good_source_after_a_refused_one_is_still_fetched(tmp_path: Path, net: FakeNet) -> None:
+    refused = _src("gone-host")
+    net.responses[refused["url"]] = (0, "Tunnel connection failed: 403", b"")
+    results = fetch_sources([refused, _src("good-pdf")], tmp_path)
+    assert _status(results) == {"gone-host": "blocked", "good-pdf": "fetched"}

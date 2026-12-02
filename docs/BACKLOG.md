@@ -586,7 +586,7 @@ Every item must leave `uv run ruff check .`, `uv run ruff format --check .` and
     Tests: `tests/test_orchestra_read.py`. Not carried by Orchestra, so not recovered: citations,
     labels (other than code names), defaults, descriptions, layout, and which strategy owns a
     957-group parameter. No new dependency.
-29. `todo` **Key-free table extraction: `concord tables PDF` turns FIX field tables into cited facts
+29. `done 2026-12-02` **Key-free table extraction: `concord tables PDF` turns FIX field tables into cited facts
     and checks them against the FIX dictionary.** (Added 2026-12-02.) Item 28 is done, and every
     other open item needs the API key (STATUS 8) or hosting.
     PM probe (2026-12-02) on the cached public PDFs with `pdf.read_pdf`: 5 of 7 have tables whose
@@ -645,6 +645,14 @@ Every item must leave `uv run ruff check .`, `uv run ruff format --check .` and
     - The fetch bug test: one refused host gives `blocked` and the run continues.
     - DECISIONS entry with the local numbers from the five real PDFs (rows extracted, and the
       share whose quote verifies). No new dependency.
+    Done (decision D38): `http_get` now turns a refused tunnel, a DNS failure or a timeout into a
+    `blocked` source ("network error (...)") and the run continues (the bug the PM found; tests in
+    `tests/test_corpus.py`). New `concord.tables` and `concord tables SOURCE --source-id ID
+    [--fix-version] [--dict-dir] [--out fields.json]` (writes `audit.html` beside it). Local numbers
+    on the five cached PDFs are in D38. Tests: `tests/test_tables.py` (two header orders, wrapped
+    description, a repeating group, both enum patterns, a non-integer row, name mismatch, extension
+    value, custom tag, inconsistency, byte-identical output, every quote passes `verify`). No new
+    dependency.
 18b. `blocked: needs the API key (STATUS 8)` Change-watch, part 2: on `changed`, re-extract (needs key, 26b) and run `concord diff`
     old vs new spec, then put the D9 breaking/non-breaking report in the alert.
 18. `blocked: hosting decision, after STATUS 2` Hosted spec portal with change-watch alerts (needs hosting decision; after STATUS 2).

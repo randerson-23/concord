@@ -103,7 +103,7 @@ def watch_sources(
             cond["If-Modified-Since"] = meta["last_modified"]
 
         at = now()
-        status, _ctype, body, validators = corpus.http_get(entry["url"], headers=cond or None)
+        status, ctype, body, validators = corpus.http_get(entry["url"], headers=cond or None)
         info = _state_entry(state, sid)
         info["last_checked"] = at
         event: dict[str, Any] | None = None
@@ -113,7 +113,7 @@ def watch_sources(
         elif status in GONE:
             outcome, detail = "gone", f"HTTP {status}"
             event = {"status": "gone", "detail": detail}
-        elif (problem := _check(entry["kind"], status, body)) is not None:
+        elif (problem := _check(entry["kind"], status, body, ctype)) is not None:
             outcome, detail = "blocked", problem
             event = {"status": "blocked", "detail": problem}
         else:

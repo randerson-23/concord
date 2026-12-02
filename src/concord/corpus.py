@@ -63,6 +63,10 @@ def http_get(
     except urllib.error.HTTPError as exc:
         ctype = exc.headers.get("Content-Type", "") if exc.headers else ""
         return exc.code, ctype, b"", _validators(exc.headers)
+    except (urllib.error.URLError, OSError) as exc:
+        # A refused tunnel, a DNS failure or a timeout: status 0, the reason in the type slot,
+        # so the caller reports the source as blocked and carries on (D22).
+        return 0, str(getattr(exc, "reason", exc)), b"", {}
 
 
 @dataclass(frozen=True)
@@ -97,8 +101,10 @@ def doc_path(cache: Path, entry: dict[str, Any]) -> Path:
     return cache / entry["id"] / f"doc.{'pdf' if entry['kind'] == 'pdf' else 'html'}"
 
 
-def _check(kind: str, status: int, body: bytes) -> str | None:
+def _check(kind: str, status: int, body: bytes, note: str = "") -> str | None:
     """Why a response is unusable, or None when it is the document we asked for."""
+    if status == 0:
+        return f"network error ({note})" if note else "network error"
     if status != 200:
         return f"HTTP {status}"
     if not body:
@@ -184,8 +190,8 @@ def fetch_sources(
                 _write_meta(target.parent, entry, target.read_bytes(), stamp)
             results.append(FetchResult(sid, "cached"))
             continue
-        status, _content_type, body, validators = http_get(entry["url"])
-        problem = _check(entry["kind"], status, body)
+        status, content_type, body, validators = http_get(entry["url"])
+        problem = _check(entry["kind"], status, body, content_type)
         if problem:
             results.append(FetchResult(sid, "blocked", problem))
             continue

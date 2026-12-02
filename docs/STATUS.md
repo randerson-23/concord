@@ -6,12 +6,12 @@
 
 ## Last run
 
-**2026-12-01 (daily firing) — Orchestra reader (backlog 28, D37).** Worker built `read_orchestra`, so
-Concord can read back what it writes: the example fixture round-trips byte for byte, and `inspect`,
-`lint`, `diff`, `convert`, `site` and `library` now accept an Orchestra file (the format is sniffed from
-the root element). Unsupported content becomes a located warning, never a silent drop; hostile XML is
-inert. PR merged by the Worker under D35. The API key is still not visible here (Needs owner 8). No
-new dependency.
+**2026-12-02 (daily firing) — key-free table extraction (backlog 29, D38).** Worker fixed the fetch
+abort (a refused host is now `blocked` and the run continues) and built `concord tables`: it turns the
+FIX field tables of a PDF into cited facts with no model call, then audits them against the FIX
+dictionary. On the five cached PDFs it extracted 710 of 836 field rows (every quote verifies), plus
+a few real name differences (for example CommanderFX writes `SubscriptionsRequestType`). The API key is
+still not visible here (Needs owner 8). No new dependency.
 
 ## Needs owner
 

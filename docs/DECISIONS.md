@@ -432,3 +432,30 @@ message in Orchestra, so the rule's name is used. Anything else (other messages,
 groups, unknown rules, undefined or duplicate fieldRefs, no Score form) is a warning that names its
 location. A 2026-namespace repository is read as the same subset with a warning. `cli._load` sniffs the
 root element (`Strategies` or `repository`) instead of trusting the extension. No new dependency.
+
+## D38 · 2026-12-02 · Table extraction without a model, and refused hosts are `blocked`
+
+`concord.http_get` catches `URLError` and `OSError` and returns status 0 with the reason in the content
+type slot, so `corpus fetch` and `corpus watch` report "network error (reason)" as `blocked` and carry on
+(D22). `concord.tables.extract_fields` finds a header row (in the first three rows of a table) with a
+`Tag` column and at least one of name, type, required, values or description, matching cells after
+dropping punctuation and case (`Req'd` and `Req’d` both mean required). A tag cell may be `448`,
+`FIX- 49` or `⇒ 448` (a leading arrow or bullet marks a repeating-group member, whose `group_tag` is the
+last top-level tag above it). The citation is the source id, the page, a quote and the locator
+`table N row M`. The quote is the longest run of leading cells that the page text contains after
+`verify.fold`; it also tries the first cell without a trailing note like `(repeating group)`, and a tag
+broken over two lines as `FIX-` newline `109`. A row with no quote that verifies is counted
+(`unquoted`) and left out, so every emitted fact passes D10. Enum values come from `X = Meaning` and
+`X: Meaning` in the values and description cells, each with its own quote, with trailing per-column
+marks (`d d d`, `Yes Yes`) trimmed. Rows are mapped by column position; an empty middle cell can
+shift columns, which is why the audit exists. `audit_fields` reports a name that differs from the
+dictionary (a name that is only a clipped prefix of at least eight letters is not a difference), a type
+conflict (`lint.types_conflict`), an enum value outside the code set (an extension, not an error), tags
+in the user-defined ranges 5000-9999 and 20000-39999, and a tag documented with different names or types
+(group members excluded). Findings are sorted, so output is byte-identical. Local check on the five
+cached PDFs (2026-12-02): 187 field tables, 836 data rows, 710 facts (85%), 88 rows with a non-integer
+tag skipped, 38 rows (4.5%) without a verifiable quote, 446 enum values; every emitted quote passes
+`verify`. Per document: CommanderFX 242 of 242, NYSE Floor Broker 166 of 179, NYSE Gateway 174 of 246,
+NYSE To Algo 26 of 27, Quod 102 of 142. Audit: CommanderFX 4 name differences (for example
+`SubscriptionsRequestType`, `NoMDEntryType`), Quod 4, NYSE To Algo 0. Saxo and Standard Chartered have no
+tag tables (prose). No new dependency.
