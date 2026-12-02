@@ -586,6 +586,65 @@ Every item must leave `uv run ruff check .`, `uv run ruff format --check .` and
     Tests: `tests/test_orchestra_read.py`. Not carried by Orchestra, so not recovered: citations,
     labels (other than code names), defaults, descriptions, layout, and which strategy owns a
     957-group parameter. No new dependency.
+29. `todo` **Key-free table extraction: `concord tables PDF` turns FIX field tables into cited facts
+    and checks them against the FIX dictionary.** (Added 2026-12-02.) Item 28 is done, and every
+    other open item needs the API key (STATUS 8) or hosting.
+    PM probe (2026-12-02) on the cached public PDFs with `pdf.read_pdf`: 5 of 7 have tables whose
+    header row names a `Tag` column. There are 213 such tables with about 945 data rows:
+    | PDF | tag-header tables | rows |
+    |---|---|---|
+    | CommanderFX | 32 | 242 |
+    | NYSE Pillar Floor Broker | 48 | 185 |
+    | NYSE Pillar Gateway | 66 | 290 |
+    | NYSE Pillar to Algo | 8 | 28 |
+    | Quod QuantReplay | 59 | 200 |
+
+    The two left (Saxo and Standard Chartered algo guides) are prose and need the model. Headers
+    look like `Tag | Field Name | Data Type | Req'd | Values` or `Name | Tag | Required |
+    Description`. These rows can become facts with a verbatim quote and no model call, so they pass
+    D10 the same way. That gives a usable product today (an RoE field audit) and later cuts the
+    tokens live extraction needs.
+    Do this:
+    - **First, fix a bug the probe hit:** `concord corpus fetch` with no IDs aborts the whole run
+      with `urlopen error Tunnel connection failed: 403` when one host is refused by a proxy (the
+      bare `nyse.com` host of `nyse-pillar-to-algo-fix`). D22 promises that a refused source is
+      reported as `blocked` and skipped. Catch `urllib.error.URLError` and `OSError` in
+      `http_get` (it is shared with `corpus watch`, 18a), return status 0, report it as `blocked`
+      and carry on. Add a test.
+    - New `concord.tables`:
+      - Find the header row by matching a `Tag` column, plus at least one of name, type,
+        required or values/description (case- and punctuation-insensitive, so `Req'd` and
+        `Req’d` count).
+      - Map the columns and turn each data row whose tag cell is an integer into a
+        `FieldFact(tag, name, type, required, values, description, citation)`.
+      - The citation is the source id, the page, the row's cells joined as they appear in the
+        page text (check with `verify`, D10), and a locator `table N row M`.
+      - Parse enum values from `X = Meaning` and `X: Meaning` patterns in the values or
+        description cell, each with its own quote.
+      - Rows of a repeating group (`depths` = 1) keep their parent's tag.
+      - Skip rows whose tag is not an integer, and report the count.
+    - `concord tables PDF --source-id ID [--fix-version 4.4|4.2|latest] [--out fields.json]`
+      prints a summary. When a dictionary is present (item 24, fetched on demand), it also runs a
+      dictionary audit:
+      - a standard tag whose name differs from the dictionary;
+      - a type mismatch;
+      - an enum value that is not in the code set (shown as an extension, not an error);
+      - a user-defined tag (5000–9999 or 20000 and up);
+      - the same tag documented two different ways within the document.
+      Each finding carries the citation. Write `fields.json` and `audit.html` in the house style,
+      with no JavaScript.
+    - Stay generic: no per-broker code paths. Synthetic fixtures only in tests (hard rule 2); the
+      real PDFs are for a local check whose numbers go in the DECISIONS entry.
+    Acceptance:
+    - A synthetic PDF (made by the test, as the existing PDF tests do) with two field tables in
+      different header orders, a wrapped description, a repeating group, enum values in both
+      patterns, a non-integer tag row and one row whose tag name disagrees with the dictionary.
+    - Every FieldFact's quote passes `verify`.
+    - The audit finds the name mismatch, the extension enum value and the custom tag.
+    - Output is byte-identical over two runs.
+    - The fetch bug test: one refused host gives `blocked` and the run continues.
+    - DECISIONS entry with the local numbers from the five real PDFs (rows extracted, and the
+      share whose quote verifies). No new dependency.
 18b. `blocked: needs the API key (STATUS 8)` Change-watch, part 2: on `changed`, re-extract (needs key, 26b) and run `concord diff`
     old vs new spec, then put the D9 breaking/non-breaking report in the alert.
 18. `blocked: hosting decision, after STATUS 2` Hosted spec portal with change-watch alerts (needs hosting decision; after STATUS 2).
