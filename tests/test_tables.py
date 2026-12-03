@@ -163,3 +163,115 @@ def test_cli_without_a_dictionary_still_runs(pages, tmp_path: Path, capsys) -> N
     assert main(args) == 0
     captured = capsys.readouterr()
     assert "dictionary audit skipped" in captured.err and "user_defined" in captured.out
+
+
+# ------------------------------------------------------------------ part 2: recall and context
+
+
+def _two_message_pdf(tmp_path: Path) -> Path:
+    """Two messages sharing tag 109; the first table has a header on page 1 and carries to page 2.
+
+    A row of the first table is split into a blank-line-separated block, a name wraps mid-word, and
+    a tag wraps after "FIX-". The second message re-documents tag 109 with another name.
+    """
+    cols = (72, 125, 250, 330, 365)  # Tag | Field Name | Data Type | Req'd | Values
+
+    def table(items, y, rows, header=True):
+        if header:
+            items.extend(
+                (x, y, c)
+                for x, c in zip(
+                    cols, ["Tag", "Field Name", "Data Type", "Req'd", "Values"], strict=True
+                )
+            )
+            y -= 22
+        for cells in rows:
+            items.extend((x, y, c) for x, c in zip(cols, cells, strict=False))
+            y -= 22
+        return y
+
+    p1: list[tuple[int, int, str]] = [(72, 760, "7.1 New Order - Single")]
+    p1.append((72, 745, "Sent as MsgType = D by the client."))
+    y = table(
+        p1,
+        715,
+        [
+            ["11", "ClOrdID", "String[20]", "Y", "Unique id"],
+            ["38", "OrderQty", "Qty[9]", "Y", "Quantity"],
+            ["109", "ClientID", "String[4]", "C", "Client"],
+        ],
+    )
+    p1.append((72, y, "Long wrapped name below:"))  # prose ends the block, not the table
+    y -= 22
+    y = table(
+        p1,
+        y,
+        [["7001", "AllocTradingVenueTr", "String", "N", "Venue id"]],
+        header=False,
+    )
+    p1.append((125, y + 10, "ansactionId"))  # the wrapped tail of the name above
+    p2: list[tuple[int, int, str]] = []
+    table(p2, 740, [["54", "Side", "Char[1]", "Y", "1 = Buy 2 = Sell"]], header=False)  # carried
+    p2.append((72, 690, "7.2 Order Cancel Request"))
+    p2.append((72, 675, "(35=F)"))
+    table(p2, 650, [["109", "ClientIdentifier", "String[8]", "N", "Other"]])
+    path = tmp_path / "two.pdf"
+    path.write_bytes(_make_pdf([p1, p2]))
+    return path
+
+
+def test_header_carries_over_blocks_and_page_breaks_and_context_is_attached(tmp_path: Path) -> None:
+    pages = read_pdf(_two_message_pdf(tmp_path))
+    report = extract_fields(pages, ID)
+    by = [(f.citation.page, f.tag, f.section, f.msg_type) for f in report.facts]
+    assert (1, 11, "7.1 New Order - Single", "D") in by
+    assert (1, 7001, "7.1 New Order - Single", "D") in by  # after the prose, still the same table
+    assert (2, 54, "7.1 New Order - Single", "D") in by  # carried over the page break, no header
+    assert (2, 109, "7.2 Order Cancel Request", "F") in by
+    assert report.unquoted == 0
+    for f in report.facts:
+        assert verify_citation(f.citation, pages)[0].value == "verified"
+
+
+def test_a_tag_shared_by_two_messages_is_not_a_conflict(tmp_path: Path) -> None:
+    facts = extract_fields(read_pdf(_two_message_pdf(tmp_path)), ID).facts
+    shared = [f for f in facts if f.tag == 109]
+    assert {f.name for f in shared} == {"ClientID", "ClientIdentifier"}
+    assert {f.msg_type for f in shared} == {"D", "F"}
+    assert not [a for a in audit_fields(facts, None) if a.kind == "inconsistent"]
+
+
+def test_enum_values_need_a_short_code() -> None:
+    from concord.tables import _enums
+
+    page = read_pdf_page("Algo = routes to the algo provider. Pillar: the venue. 1 = Buy S = Sell")
+    values = {e.value for e in _enums(["Algo = routes to the algo provider. Pillar: the venue."
+                                       " 1 = Buy S = Sell"], page, ID, "x")}  # fmt: skip
+    assert "1" in values and "S" in values and "Pillar" not in values
+
+
+def read_pdf_page(text: str):
+    from concord.pdf import Page
+
+    return Page(1, text, text)
+
+
+def test_out_creates_parent_directories(tmp_path: Path) -> None:
+    path = _two_message_pdf(tmp_path)
+    out = tmp_path / "deep" / "er" / "fields.json"
+    assert main(["tables", str(path), "--source-id", ID, "--dict-dir", str(tmp_path), "--out",
+                 str(out)]) == 0  # fmt: skip
+    data = json.loads(out.read_text())
+    assert {s["section"] for s in data["sections"]} >= {"7.1 New Order - Single"}
+    assert all("section" in f and "msg_type" in f for f in data["facts"])
+    assert "<script" not in (out.parent / "audit.html").read_text()
+
+
+def test_a_wrapped_name_joins_only_when_the_page_text_confirms_it() -> None:
+    from concord.tables import _join_name
+
+    assert _join_name(
+        ["AllocTradingVenueTr", "ansactionId"], "x AllocTradingVenueTransactionId y"
+    ) == ("AllocTradingVenueTransactionId")
+    assert _join_name(["Alloc", "Quantity"], "Alloc Quantity") == "Alloc Quantity"
+    assert _join_name(["Alloc", "junk"], "Alloc and something else") == "Alloc"

@@ -653,7 +653,7 @@ Every item must leave `uv run ruff check .`, `uv run ruff format --check .` and
     description, a repeating group, both enum patterns, a non-integer row, name mismatch, extension
     value, custom tag, inconsistency, byte-identical output, every quote passes `verify`). No new
     dependency.
-30. `todo` **Table extraction, part 2: recall and context.** Make `concord tables` find the rows
+30. `done 2026-12-03` **Table extraction, part 2: recall and context.** Make `concord tables` find the rows
     it misses today, and say which message each row belongs to. (Added 2026-12-03.)
     The 710/836 figure in D38 counts only rows inside tables whose header the extractor saw. The PM
     probe on `nyse-pillar-to-algo-fix` (2026-12-03) shows the real loss is larger.
@@ -693,6 +693,13 @@ Every item must leave `uv run ruff check .`, `uv run ruff format --check .` and
       DECISIONS entry: rows in tag tables, facts, unverifiable quotes (still 0), and the
       `nyse-pillar-to-algo-fix` count, before and after (26 today).
     - Output is byte-identical over two runs. No new dependency.
+    Done (decision D39): `concord.tables` now reads layout lines itself instead of `Page.tables`:
+    the header's columns carry to headerless rows, over split blocks and page breaks, until a new
+    heading or header. Each fact has `section` and `msg_type`; the audit judges same-tag
+    conflicts per message and `audit.html` groups by section; enums need a short code; wrapped and
+    "FIX-" split cells are joined when the page text confirms it; `--out` makes parent folders.
+    Local numbers are in D39 (1,238 facts from the five PDFs, up from 710; `nyse-pillar-to-algo-fix`
+    26 to 101; unverifiable quotes 13, about 1%, not 0). Tests added to `tests/test_tables.py`.
 31. `todo` (next) Tables to spec: build an `AlgoSpec` from the table facts of an algo spec. Each
     NewOrderSingle section's user-defined tags become strategy parameters, with their citations.
     Then `corpus convert --tables-only` gives FIXatdl and Orchestra with no model call, and live

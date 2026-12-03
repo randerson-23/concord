@@ -6,12 +6,12 @@
 
 ## Last run
 
-**2026-12-02 (daily firing) — key-free table extraction (backlog 29, D38).** Worker fixed the fetch
-abort (a refused host is now `blocked` and the run continues) and built `concord tables`: it turns the
-FIX field tables of a PDF into cited facts with no model call, then audits them against the FIX
-dictionary. On the five cached PDFs it extracted 710 of 836 field rows (every quote verifies), plus
-a few real name differences (for example CommanderFX writes `SubscriptionsRequestType`). The API key is
-still not visible here (Needs owner 8). No new dependency.
+**2026-12-03 (daily firing) — table extraction, recall and context (backlog 30, D39).** Worker made
+`concord tables` carry each table's header over split blocks and page breaks, join names the layout cut
+in two, and tag every field with its section and message type. On the five cached PDFs it now finds
+1,238 cited fields (was 710); `nyse-pillar-to-algo-fix` went from 26 to 101. About 1% of rows still
+cannot be quoted verbatim and are left out. The API key is still not visible here (Needs owner 8). No
+new dependency.
 
 ## Needs owner
 
