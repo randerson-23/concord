@@ -459,3 +459,27 @@ tag skipped, 38 rows (4.5%) without a verifiable quote, 446 enum values; every e
 NYSE To Algo 26 of 27, Quod 102 of 142. Audit: CommanderFX 4 name differences (for example
 `SubscriptionsRequestType`, `NoMDEntryType`), Quod 4, NYSE To Algo 0. Saxo and Standard Chartered have no
 tag tables (prose). No new dependency.
+
+## D39 · 2026-12-03 · Table extraction reads layout lines, so a header carries
+
+`pdf.extract_tables` splits one printed table into blocks (a block's rows must line up with its first
+row), so `concord tables` stopped using `Page.tables`. `tables._scan_page` walks `layout_text` lines:
+a header line (a `Tag` column plus another known column) sets the column map and cell positions; later
+lines whose tag cell parses as a tag start a row, and lines aligned with the columns extend the current
+row (wrapped text). Rows with as many cells as the header map by position (glyph widths make x drift in
+pypdf's layout), shorter ones by x. The map carries across page breaks and prose until a numbered
+heading (`7.1 New Order - Single`) or a new header; prose that sits only in the tag column ends the
+current row. A heading sets `section`; `MsgType = D`, `[35=D]` or `(35=F)` in the heading, the lines
+under it or the first rows sets `msg_type` for the section (rows above it in the same section get it
+too). Fixes for what real PDFs print: a tag split as `FIX-` above or beside its number is joined; a
+name cut by its cell is joined with a fragment printed below it or above the next row, only when the
+joined word is in the page text after `fold`; the quote uses the joined name and tag so it still
+verifies. Enum codes must be an integer or at most four characters, and come from the values column
+when there is one. The audit judges an inconsistent tag per message (`msg_type`, else section).
+Local check on the five cached PDFs (2026-12-03, not a test): rows in tag tables 1,370; facts 1,238
+(was 710 of 836 under D38); non-integer tag rows 119 (mostly `Component` rows and bare words);
+unverifiable quotes 13 (about 1%); enum values 1,134. Per document: CommanderFX 523 of 523 (was 242),
+NYSE Floor Broker 305 of 320, NYSE Gateway 201 of 232 (was 174 of 246), NYSE To Algo 101 of 106 (was 26
+of 27), Quod 108 of 189 (77 `Component` and similar rows). Unverifiable quotes are not 0, because a
+few rows' cells are ordered differently in the page text; they are counted and left out. No new
+dependency.

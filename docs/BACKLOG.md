@@ -653,6 +653,57 @@ Every item must leave `uv run ruff check .`, `uv run ruff format --check .` and
     description, a repeating group, both enum patterns, a non-integer row, name mismatch, extension
     value, custom tag, inconsistency, byte-identical output, every quote passes `verify`). No new
     dependency.
+30. `done 2026-12-03` **Table extraction, part 2: recall and context.** Make `concord tables` find the rows
+    it misses today, and say which message each row belongs to. (Added 2026-12-03.)
+    The 710/836 figure in D38 counts only rows inside tables whose header the extractor saw. The PM
+    probe on `nyse-pillar-to-algo-fix` (2026-12-03) shows the real loss is larger.
+    `pdf.extract_tables` splits one printed table into many small blocks: on page 12 the New Order
+    Single table comes out as 6 blocks of 2–3 rows each. Only the block holding the header row is
+    mapped, so every headerless continuation block is dropped. That loses most of New Order Single
+    (38, 40, 44, 54, 55, 58 and more) and all of Logon on page 8, where the header row sits on page 7.
+    The result is 26 facts from a 20-page spec. Other defects seen on the same file:
+    - Names cut where a cell wraps: `SessionRejectR` (eason), `MinParticpationRat` (e).
+    - `SenderCompID` gets the enum values `Pillar` and `Algo` from prose.
+    - A fact has no message context, so tag 109 on pages 13 and 18 cannot be told apart.
+    - `--out` into a directory that does not exist fails with `Errno 2`.
+    Do this:
+    - **Header carry-over:** on each page, remember the last header's column map (the cell x
+      positions from the layout text) and apply it to headerless blocks whose first cell parses
+      as a tag and whose columns line up within a small tolerance. Carry the map onto the next
+      page as well, for tables that run over a page break. Stop carrying at a new section
+      heading or a new header.
+    - **Wrapped cells:** when a name cell ends mid-word and the next layout line has a single
+      fragment in the same column, join the fragment, but only if the joined text is in the page
+      plain text after `verify.fold`, so the quote still verifies. Recheck all quotes.
+    - **Context:** give each fact `section` (the nearest heading above it, such as `7.1 New Order
+      - Single` or `6.1 Logon`) and, where the heading or nearby text gives one, `msg_type` (from
+      `[35=X]` or a dictionary message-name match). `fields.json` and `audit.html` group by
+      section. Same-tag conflicts in the audit are judged per message, not across the whole
+      document.
+    - **Enums:** only take `X = Meaning` and `X: Meaning` where X is a short code (at most 4
+      characters, or an integer). Leave bare words in the values column as description.
+    - `--out` creates the parent directories.
+    Acceptance:
+    - A synthetic PDF (test-generated) with a table split over a page break and across blocks,
+      a wrapped name cell and two messages sharing a tag. Every row comes back, with the right
+      section and `msg_type`; the joined name is whole and its quote verifies; the shared tag is
+      not reported as a conflict.
+    - The previous fixtures still pass.
+    - A local check on the five cached PDFs (not a test, per hard rule 2), recorded in the
+      DECISIONS entry: rows in tag tables, facts, unverifiable quotes (still 0), and the
+      `nyse-pillar-to-algo-fix` count, before and after (26 today).
+    - Output is byte-identical over two runs. No new dependency.
+    Done (decision D39): `concord.tables` now reads layout lines itself instead of `Page.tables`:
+    the header's columns carry to headerless rows, over split blocks and page breaks, until a new
+    heading or header. Each fact has `section` and `msg_type`; the audit judges same-tag
+    conflicts per message and `audit.html` groups by section; enums need a short code; wrapped and
+    "FIX-" split cells are joined when the page text confirms it; `--out` makes parent folders.
+    Local numbers are in D39 (1,238 facts from the five PDFs, up from 710; `nyse-pillar-to-algo-fix`
+    26 to 101; unverifiable quotes 13, about 1%, not 0). Tests added to `tests/test_tables.py`.
+31. `todo` (next) Tables to spec: build an `AlgoSpec` from the table facts of an algo spec. Each
+    NewOrderSingle section's user-defined tags become strategy parameters, with their citations.
+    Then `corpus convert --tables-only` gives FIXatdl and Orchestra with no model call, and live
+    extraction can skip the rows the tables already cover. Sharpen after 30.
 18b. `blocked: needs the API key (STATUS 8)` Change-watch, part 2: on `changed`, re-extract (needs key, 26b) and run `concord diff`
     old vs new spec, then put the D9 breaking/non-breaking report in the alert.
 18. `blocked: hosting decision, after STATUS 2` Hosted spec portal with change-watch alerts (needs hosting decision; after STATUS 2).

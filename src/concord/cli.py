@@ -358,6 +358,7 @@ def main(argv: list[str] | None = None) -> int:
             findings = audit_fields(report.facts, dictionary)
             if args.out:
                 out = Path(args.out)
+                out.parent.mkdir(parents=True, exist_ok=True)
                 out.write_text(fields_json(report, findings), encoding="utf-8")
                 title = f"Field audit: {args.source_id}"
                 out.with_name("audit.html").write_text(
