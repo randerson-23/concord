@@ -93,6 +93,7 @@ class TableReport:
     rows_seen: int = 0  # data rows in those tables
     skipped_non_integer: int = 0
     unquoted: int = 0  # rows whose quote did not verify against the page text
+    warnings: list[str] = field(default_factory=list)  # for example a repeated code, new meaning
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -101,6 +102,7 @@ class TableReport:
             "facts": len(self.facts),
             "skipped_non_integer": self.skipped_non_integer,
             "unquoted": self.unquoted,
+            "warnings": len(self.warnings),
         }
 
 
@@ -158,7 +160,11 @@ def _enums(cells: list[str], page: Page, source_id: str, locator: str) -> list[E
     out: list[EnumFact] = []
     haystack = fold(page.text)
     for cell in cells:
+        if "YYYY" in cell:
+            continue  # a date or time format such as YYYYMMDD-HH:MM:SS, not a list of codes
         for m in _ENUM.finditer(cell):
+            if m["value"].upper() in _FORMAT_PARTS:
+                continue
             meaning = _trim_meaning(m["text"].strip(), m["value"])
             if not meaning:
                 continue
@@ -181,8 +187,24 @@ def _enums(cells: list[str], page: Page, source_id: str, locator: str) -> list[E
     return out
 
 
+_FORMAT_PARTS = {"HH", "MM", "SS", "SSS", "DD", "YY", "YYYY"}
 _HEADING = re.compile(r"^\d+(?:\.\d+)*\.?\s+[A-Z][A-Za-z]")
 _NUMBERING = re.compile(r"^\d+(?:\.\d+)*\.?$")
+_TITLE_WORDS = 8
+
+
+def is_heading(text: str) -> bool:
+    """A number followed by a short title (``7.1 New Order - Single``), not a sentence."""
+    if not _HEADING.match(text):
+        return False
+    title = text.split(None, 1)[1]
+    return (
+        len(title.split()) <= _TITLE_WORDS
+        and not re.search(r"[.,;:]\s", title)
+        and not title.endswith((".", ",", ";", ":"))
+    )
+
+
 _MSGTYPE = re.compile(r"(?:\b35\s*=\s*|MsgType\s*=\s*)(?P<t>[A-Za-z0-9]{1,3})\b")
 _TOL = 8  # characters of slack when matching a cell to a header column
 _PROSE_WORDS = 6  # a lone cell with more words than this at the left edge is prose, not a fragment
@@ -208,18 +230,25 @@ def _column_of(x: int, starts: list[int]) -> int | None:
     return min(near)[1] if near else None
 
 
-def _join_name(parts: list[str], page_text: str) -> str:
-    """A name cell with its wrapped fragments, joined only where the page text confirms it."""
+def _join_name(parts: list[str], page_text: str) -> tuple[str, str]:
+    """A name cell with its wrapped fragments: (the name, the name as the page prints it).
+
+    A fragment is joined only where the page text confirms it. When the page prints a space where
+    the cell broke (``MinParticpationRat e``) and the fragment continues the word, the name has no
+    space but the quote keeps the page's spelling, so the quote still verifies.
+    """
     haystack = fold(page_text)
-    name = parts[0]
+    name = quoted = parts[0]
     for frag in parts[1:]:
         if " " not in frag and fold(name + frag) in haystack:
-            name += frag  # a word cut by the cell width
-        elif fold(f"{name} {frag}") in haystack:
-            name = f"{name} {frag}"
+            name, quoted = name + frag, quoted + frag  # a word cut by the cell width
+        elif fold(f"{quoted} {frag}") in haystack:
+            continues = " " not in frag and name[-1:].isalpha() and frag[:1].islower()
+            name = name + frag if continues else f"{name} {frag}"
+            quoted = f"{quoted} {frag}"
         else:
             break
-    return name
+    return name, quoted
 
 
 def _scan_page(page: Page, state: dict[str, Any], report: TableReport, rows: list[_Row]) -> None:
@@ -242,7 +271,7 @@ def _scan_page(page: Page, state: dict[str, Any], report: TableReport, rows: lis
             state["table"], state["ordinal"] = table_no, 0
             continue
         heading = " ".join(texts) if len(cells) == 2 and _NUMBERING.match(texts[0]) else texts[0]
-        if len(cells) <= 2 and _HEADING.match(heading) and cells[0][0] <= _TOL:
+        if len(cells) <= 2 and is_heading(heading) and cells[0][0] <= _TOL:
             state.update(header=None, section=heading, msg_type=None)
             m = _MSGTYPE.search(heading)
             if m:
@@ -264,7 +293,7 @@ def _scan_page(page: Page, state: dict[str, Any], report: TableReport, rows: lis
             tag_first
             and len(cells) >= 3
             and len(texts[0].split()) <= 4
-            and not _HEADING.match(texts[0])
+            and not is_heading(texts[0])
             and _column_of(cells[1][0], starts) == 1
         )  # a row whose tag cell is not a number (counted and skipped)
         in_column = _column_of(first_x, starts) is not None
@@ -317,6 +346,18 @@ def _scan_page(page: Page, state: dict[str, Any], report: TableReport, rows: lis
             state["msg_type"] = m["t"]
 
 
+def _dedupe_values(values: list[EnumFact], warnings: list[str], where: str) -> list[EnumFact]:
+    """Keep the first of a repeated code; warn when a repeat means something else."""
+    kept: dict[str, EnumFact] = {}
+    for e in values:
+        first = kept.setdefault(e.value, e)
+        if first is not e and fold(first.meaning) != fold(e.meaning):
+            warnings.append(
+                f"{where}: value {e.value!r} is {first.meaning!r} and {e.meaning!r}; kept the first"
+            )
+    return list(kept.values())
+
+
 def _adopt_leading_fragments(rows: list[_Row], page_text: str) -> None:
     """Move a name fragment printed above its row (a vertically centred cell) to that row.
 
@@ -366,8 +407,8 @@ def extract_fields(pages: Sequence[Page], source_id: str) -> TableReport:
             if not is_member:
                 parent = tag
             name_parts = row.cols.get(key_cols["name"], []) if "name" in key_cols else []
-            name = _join_name(name_parts, page.text) if name_parts else None
-            cells = [name if name and c == name_parts[0] else c for c in row.cells]
+            name, quoted_name = _join_name(name_parts, page.text) if name_parts else (None, None)
+            cells = [quoted_name if name and c == name_parts[0] else c for c in row.cells]
             tag_parts = row.cols.get(key_cols["tag"], [])
             if len(tag_parts) > 1 and cells and cells[0] in tag_parts:
                 cells[0] = " ".join(tag_parts)  # "FIX-" + "8": the tag as one cell
@@ -384,11 +425,15 @@ def extract_fields(pages: Sequence[Page], source_id: str) -> TableReport:
                     name=_clean_name(name),
                     type=names.get("type"),
                     required=_required(names.get("required")),
-                    values=_enums(
-                        [names["values"]] if names.get("values") else values_cells,
-                        page,
-                        source_id,
-                        locator,
+                    values=_dedupe_values(
+                        _enums(
+                            [names["values"]] if names.get("values") else values_cells,
+                            page,
+                            source_id,
+                            locator,
+                        ),
+                        report.warnings,
+                        f"tag {tag} {locator} p.{page.number}",
                     ),
                     description=names.get("description"),
                     group_tag=parent if is_member else None,

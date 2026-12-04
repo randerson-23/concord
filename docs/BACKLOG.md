@@ -700,10 +700,66 @@ Every item must leave `uv run ruff check .`, `uv run ruff format --check .` and
     "FIX-" split cells are joined when the page text confirms it; `--out` makes parent folders.
     Local numbers are in D39 (1,238 facts from the five PDFs, up from 710; `nyse-pillar-to-algo-fix`
     26 to 101; unverifiable quotes 13, about 1%, not 0). Tests added to `tests/test_tables.py`.
-31. `todo` (next) Tables to spec: build an `AlgoSpec` from the table facts of an algo spec. Each
-    NewOrderSingle section's user-defined tags become strategy parameters, with their citations.
-    Then `corpus convert --tables-only` gives FIXatdl and Orchestra with no model call, and live
-    extraction can skip the rows the tables already cover. Sharpen after 30.
+31. `done 2026-12-04` **Rules of engagement to Orchestra: `concord tables --to orchestra` writes a cited FIX
+    Orchestra repository from a PDF's field tables, with no model call.** (Rewritten 2026-12-04.)
+    Item 30 is done: 1,238 cited fields across five public PDFs, with section and message type.
+    The old plan for 31 (tables to an algo spec) does not fit this corpus. The PM probe on
+    `nyse-pillar-to-algo-fix` (2026-12-04) found that its strategy tag (TargetStrategy 20046) is
+    "Customer defined up to 20 characters", so there are no wire values to cite. Building strategies
+    would mean guessing, and the algo menus with real values (Saxo, Standard Chartered) are prose that
+    needs the model. That idea moves to item 32.
+    The facts we do have, messages and their fields, are what Orchestra was made for: machine-readable
+    rules of engagement. It is the "FIX Orchestra next" half of the plan, and it needs no key today.
+    Do this:
+    - **Clean-ups first**, seen in today's NYSE output (`fields.json`):
+      - A joined name keeps a space at the join (`MinParticpationRat e`, `IntroducingBadgeI D`).
+        Drop it when the fragment continues the word and the joined text without the space still
+        verifies.
+      - `ExpireTime` and `EffectiveTime` get the enum value `MM` from a date format. Only accept
+        enum codes from a values cell, never from `YYYYMMDD`-style patterns.
+      - `RoutingInst` repeats values (`3` and `9` twice). Keep the first, and warn about
+        conflicting meanings.
+      - A body line became a section (`112 Test Request. Must be the same value as in the Test`).
+        A heading needs a number followed by a short title, not a sentence.
+    - New `concord.roe` builds an `RoeSpec` from the facts:
+      - messages, keyed by `msg_type` (skip sections with none; count them as `unplaced`), each
+        with ordered field refs (`presence` required or optional from Req'd, conditional kept as
+        an annotation);
+      - fields, by tag: name, type mapped to the Orchestra data types, and a code set when there
+        are enum values;
+      - a citation for every element.
+      This is a second model next to `AlgoSpec`. Readers and writers still go through a model
+      (CLAUDE.md), but this one is not the algo IR, so record why in DECISIONS.
+    - `write_roe_orchestra(spec)` writes Orchestra 1.0 (D17 namespace): `fixr:messages`,
+      `fixr:fields`, `fixr:codeSets` and `fixr:datatypes`. Each element's citation goes into
+      `fixr:annotation/fixr:documentation purpose="SYNOPSIS"` as `source p.N: "quote"`.
+      Header and trailer sections become `fixr:components` named `StandardHeader` and
+      `StandardTrailer`, referenced from each message. The output is deterministic.
+    - When the dictionary is present, a standard tag takes its standard name and type for the
+      field id/name, and the document's own wording stays in the annotation. Disagreements are
+      already in the audit (item 29).
+    - CLI: `concord tables PDF --source-id ID --to orchestra --out roe.xml`.
+    Acceptance:
+    - The item-30 synthetic PDF gives a repository that the item-28 reader loads without
+      errors, with the expected messages, field refs, presence and code sets.
+    - Every element has a citation annotation whose quote passes `verify`.
+    - Output is byte-identical over two runs.
+    - Each clean-up has a test.
+    - A local check (not a test, hard rule 2) on the five cached PDFs: messages and fields per
+      document go in the DECISIONS entry, and the NYSE Pillar to Algo `roe.xml` loads with
+      `concord inspect`.
+    No new dependency.
+    Done (decision D40): the four clean-ups (a name keeps no space at a cut, date formats are not
+    enum codes, repeated codes keep the first and warn, a heading is a number plus a short title),
+    `concord.roe` (`RoeSpec`, `build_roe`, `write_roe_orchestra`) and `concord tables PDF --source-id
+    ID --to orchestra --roe-out roe.xml`. Tests: `tests/test_roe.py` and more in
+    `tests/test_tables.py`. Follow-ups: a message type from the dictionary's message names (many NYSE
+    Gateway sections have no `MsgType = X` line, so 103 facts are unplaced); repeating groups are
+    flat field refs with a note, not Orchestra groups.
+32. `todo` (later) Tables to algo spec. For algo specs whose strategy values appear in a table,
+    build an `AlgoSpec` from the New Order Single section: user-defined tags become parameters,
+    and the identifier's cited values become strategies. Never invent wire values (see the 31
+    note). Re-check against the corpus when a tabular algo menu appears in `sources.yaml`.
 18b. `blocked: needs the API key (STATUS 8)` Change-watch, part 2: on `changed`, re-extract (needs key, 26b) and run `concord diff`
     old vs new spec, then put the D9 breaking/non-breaking report in the alert.
 18. `blocked: hosting decision, after STATUS 2` Hosted spec portal with change-watch alerts (needs hosting decision; after STATUS 2).

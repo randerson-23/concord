@@ -270,8 +270,35 @@ def test_out_creates_parent_directories(tmp_path: Path) -> None:
 def test_a_wrapped_name_joins_only_when_the_page_text_confirms_it() -> None:
     from concord.tables import _join_name
 
-    assert _join_name(
-        ["AllocTradingVenueTr", "ansactionId"], "x AllocTradingVenueTransactionId y"
-    ) == ("AllocTradingVenueTransactionId")
-    assert _join_name(["Alloc", "Quantity"], "Alloc Quantity") == "Alloc Quantity"
-    assert _join_name(["Alloc", "junk"], "Alloc and something else") == "Alloc"
+    text = "x AllocTradingVenueTransactionId y"
+    both = "AllocTradingVenueTransactionId"
+    assert _join_name(["AllocTradingVenueTr", "ansactionId"], text) == (both, both)
+    assert _join_name(["Alloc", "Quantity"], "Alloc Quantity") == ("Alloc Quantity",) * 2
+    assert _join_name(["Alloc", "junk"], "Alloc and something else") == ("Alloc", "Alloc")
+
+
+def test_a_space_the_page_prints_at_the_cut_is_dropped_from_the_name_not_the_quote() -> None:
+    from concord.tables import _join_name
+
+    name, quoted = _join_name(["MinParticpationRat", "e"], "7 MinParticpationRat e Y")
+    assert (name, quoted) == ("MinParticpationRate", "MinParticpationRat e")
+
+
+def test_date_formats_and_repeated_codes_do_not_become_enum_values() -> None:
+    from concord.tables import _dedupe_values, _enums
+
+    page = read_pdf_page("YYYYMMDD-HH:MM:SS 3 = Cancel 9 = Replace 3 = Other")
+    assert _enums(["YYYYMMDD-HH:MM:SS"], page, ID, "x") == []  # MM:SS is not a code
+    values = _enums(["3 = Cancel 9 = Replace 3 = Other"], page, ID, "x")
+    warnings: list[str] = []
+    kept = _dedupe_values(values, warnings, "tag 1")
+    assert [(e.value, e.meaning) for e in kept] == [("3", "Cancel"), ("9", "Replace")]
+    assert len(warnings) == 1 and "'3' is 'Cancel' and 'Other'" in warnings[0]
+
+
+def test_a_sentence_is_not_a_section_heading() -> None:
+    from concord.tables import is_heading
+
+    assert is_heading("7.1 New Order - Single") and is_heading("5.2 Trailer")
+    assert not is_heading("112 Test Request. Must be the same value as in the Test")
+    assert not is_heading("15 (million):- V") and not is_heading("Section without number")

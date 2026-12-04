@@ -483,3 +483,27 @@ NYSE Floor Broker 305 of 320, NYSE Gateway 201 of 232 (was 174 of 246), NYSE To 
 of 27), Quod 108 of 189 (77 `Component` and similar rows). Unverifiable quotes are not 0, because a
 few rows' cells are ordered differently in the page text; they are counted and left out. No new
 dependency.
+
+## D40 · 2026-12-04 · Rules of engagement as a second model, written as cited Orchestra
+
+`concord.roe.RoeSpec` is not the algo IR: an `AlgoSpec` describes strategies and their parameters, while
+a rules-of-engagement document describes messages and the fields they carry. It still goes through a
+model (CLAUDE.md): table facts in, `RoeSpec` out, Orchestra written from it. Messages are keyed by
+`msg_type` (the first section naming it gives the message name, for example `7.1 New Order - Single`
+gives `NewOrderSingle`); a section whose title has Header or Trailer becomes the component
+`StandardHeader` or `StandardTrailer`, referenced by every message; a fact in a section with no message
+type is counted as unplaced. A field ref is `required` when Req'd is Y and `optional` otherwise; a
+conditional (`C`) is optional with a note; a tag appears once per message (first row wins); group members
+are flat refs with a note naming the group tag. Fields are by tag; a standard tag takes the dictionary's
+name and type when a dictionary is loaded, otherwise the document's name and the type mapped to an
+Orchestra data type (unknown types are written as String with a warning). Code sets come from the
+enum facts, first meaning wins, code ids `tag * 1000 + position` as in D17. Every field, code, message
+and field ref has a `SYNOPSIS` annotation `source p.N: "quote"` with the table row's own text, and the
+quotes pass the same fold check as `verify`. Clean-ups to `tables`: a name cut by a cell has no space at
+the cut when the fragment continues the word (the quote keeps the page's spelling); a cell with `YYYY` or
+the parts `HH MM SS DD YY` yields no enum codes; a repeated code keeps its first meaning and adds a
+warning; a heading is a number plus a title of at most eight words with no sentence punctuation. Local
+check on the five cached PDFs (2026-12-04, not a test; every output validates against the Orchestra 1.0
+schema and `concord inspect` loads it, with one warning per message): CommanderFX 2 messages and 184 fields
+(6 unplaced facts), NYSE Floor Broker 5 and 85 (1), NYSE Gateway 7 and 48 (103), NYSE To Algo 6 and 60
+(13), Quod 2 and 56 (4). No new dependency.
