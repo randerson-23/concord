@@ -700,7 +700,7 @@ Every item must leave `uv run ruff check .`, `uv run ruff format --check .` and
     "FIX-" split cells are joined when the page text confirms it; `--out` makes parent folders.
     Local numbers are in D39 (1,238 facts from the five PDFs, up from 710; `nyse-pillar-to-algo-fix`
     26 to 101; unverifiable quotes 13, about 1%, not 0). Tests added to `tests/test_tables.py`.
-31. `todo` **Rules of engagement to Orchestra: `concord tables --to orchestra` writes a cited FIX
+31. `done 2026-12-04` **Rules of engagement to Orchestra: `concord tables --to orchestra` writes a cited FIX
     Orchestra repository from a PDF's field tables, with no model call.** (Rewritten 2026-12-04.)
     Item 30 is done: 1,238 cited fields across five public PDFs, with section and message type.
     The old plan for 31 (tables to an algo spec) does not fit this corpus. The PM probe on
@@ -749,6 +749,13 @@ Every item must leave `uv run ruff check .`, `uv run ruff format --check .` and
       document go in the DECISIONS entry, and the NYSE Pillar to Algo `roe.xml` loads with
       `concord inspect`.
     No new dependency.
+    Done (decision D40): the four clean-ups (a name keeps no space at a cut, date formats are not
+    enum codes, repeated codes keep the first and warn, a heading is a number plus a short title),
+    `concord.roe` (`RoeSpec`, `build_roe`, `write_roe_orchestra`) and `concord tables PDF --source-id
+    ID --to orchestra --roe-out roe.xml`. Tests: `tests/test_roe.py` and more in
+    `tests/test_tables.py`. Follow-ups: a message type from the dictionary's message names (many NYSE
+    Gateway sections have no `MsgType = X` line, so 103 facts are unplaced); repeating groups are
+    flat field refs with a note, not Orchestra groups.
 32. `todo` (later) Tables to algo spec. For algo specs whose strategy values appear in a table,
     build an `AlgoSpec` from the New Order Single section: user-defined tags become parameters,
     and the identifier's cited values become strategies. Never invent wire values (see the 31

@@ -6,12 +6,12 @@
 
 ## Last run
 
-**2026-12-03 (daily firing) — table extraction, recall and context (backlog 30, D39).** Worker made
-`concord tables` carry each table's header over split blocks and page breaks, join names the layout cut
-in two, and tag every field with its section and message type. On the five cached PDFs it now finds
-1,238 cited fields (was 710); `nyse-pillar-to-algo-fix` went from 26 to 101. About 1% of rows still
-cannot be quoted verbatim and are left out. The API key is still not visible here (Needs owner 8). No
-new dependency.
+**2026-12-04 (daily firing) — rules of engagement to Orchestra (backlog 31, D40).** Worker made
+`concord tables PDF --to orchestra --roe-out roe.xml` write a FIX Orchestra repository from a
+document's field tables, with no model call: messages, fields, code sets, and a quoted citation on every
+element. It also fixed four table clean-ups (split names, date formats, repeated codes, headings). On the
+five cached PDFs it wrote five repositories that all validate against the Orchestra schema (2 to 7
+messages each). The API key is still not visible here (Needs owner 8). No new dependency.
 
 ## Needs owner
 

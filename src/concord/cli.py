@@ -33,6 +33,7 @@ from concord.orchestra_read import read_orchestra
 from concord.pdf import Page, read_pdf
 from concord.pipeline import DEFAULT_OUT, convert_source
 from concord.review import build_review
+from concord.roe import build_roe, write_roe_orchestra
 from concord.site import write_site
 from concord.tables import audit_fields, audit_html, extract_fields, fields_json
 from concord.verify import verify_spec
@@ -221,6 +222,8 @@ def main(argv: list[str] | None = None) -> int:
     tb.add_argument("--fix-version", choices=["4.2", "4.4", "latest"], default="latest")
     tb.add_argument("--dict-dir", help="directory holding the Orchestra dictionary files")
     tb.add_argument("--out", help="write fields.json here and audit.html beside it")
+    tb.add_argument("--to", choices=["orchestra"], help="also write the messages as Orchestra")
+    tb.add_argument("--roe-out", metavar="FILE", help="where --to orchestra writes (roe.xml)")
     mc = sub.add_parser("mcp", help="run a read-only MCP server on stdio (needs the mcp extra)")
     mc.add_argument(
         "--library",
@@ -364,6 +367,19 @@ def main(argv: list[str] | None = None) -> int:
                 out.with_name("audit.html").write_text(
                     audit_html(report, findings, title), encoding="utf-8"
                 )
+            if args.to == "orchestra":
+                roe = build_roe(report.facts, args.source_id, dictionary)
+                if not args.roe_out:
+                    raise ValueError("--to orchestra needs --roe-out FILE")
+                target = Path(args.roe_out)
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(write_roe_orchestra(roe))
+                print(
+                    f"wrote {target}: {len(roe.messages)} messages, {len(roe.fields)} fields, "
+                    f"{roe.unplaced} facts without a message type"
+                )
+                for w in roe.warnings + report.warnings:
+                    print(f"warning: {w}", file=sys.stderr)
             s = report.to_dict()
             print(
                 f"{s['facts']} fields from {s['tables']} tables ({s['rows_seen']} rows; "
