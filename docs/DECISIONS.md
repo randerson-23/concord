@@ -507,3 +507,22 @@ check on the five cached PDFs (2026-12-04, not a test; every output validates ag
 schema and `concord inspect` loads it, with one warning per message): CommanderFX 2 messages and 184 fields
 (6 unplaced facts), NYSE Floor Broker 5 and 85 (1), NYSE Gateway 7 and 48 (103), NYSE To Algo 6 and 60
 (13), Quod 2 and 56 (4). No new dependency.
+
+## D41 · 2026-12-05 · Rules-of-engagement diff: classification, reader and watch
+
+`diff_roe(old, new)` matches messages by `msg_type`, field refs by tag (header and trailer as
+`Header` and `Trailer`), fields by tag and codes by value, and reuses `Change`/`DiffReport`. Breaking: a
+message removed; a field ref removed; a new required field; optional becoming required; a field's type
+changed; a code removed. Additive: a message added; a new optional field; required becoming optional; a
+code added. Cosmetic: a message, field or code renamed, and (only with `provenance=True`, as D29) a
+citation whose page or quote moved for the same source. Every change carries `old_citation` and
+`new_citation` (the `source p.N: "quote"` text of the row it came from; absent for an addition's old side
+and a removal's new side); the two fields are left out of JSON when empty so algo-spec diffs keep their
+bytes. `read_roe_orchestra` reads only what `write_roe_orchestra` writes (title ends `rules of
+engagement`; every element needs a `SYNOPSIS` annotation), is hardened like the other readers, and
+real outputs round-trip byte for byte (the code-name rule keeps underscores so `C_45` is stable).
+`concord diff` compares two RoE files with `diff_roe` and refuses an RoE file against an algo spec.
+`tables-diff` extracts and diffs two PDFs in one step. `corpus watch`, on a `changed` PDF, diffs the
+history copy against the new one; if both have tag tables it writes the changes page next to the
+document and records `changes_page` and `breaking` for the source and the event, and if not (no tables,
+unreadable) it records only the text change. No new dependency.

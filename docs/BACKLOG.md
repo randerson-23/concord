@@ -756,7 +756,7 @@ Every item must leave `uv run ruff check .`, `uv run ruff format --check .` and
     `tests/test_tables.py`. Follow-ups: a message type from the dictionary's message names (many NYSE
     Gateway sections have no `MsgType = X` line, so 103 facts are unplaced); repeating groups are
     flat field refs with a note, not Orchestra groups.
-33. `todo` **Rules-of-engagement diff: what changed between two versions of a public spec, no model
+33. `done 2026-12-05` **Rules-of-engagement diff: what changed between two versions of a public spec, no model
     call.** (Added 2026-12-05.) Change-watch (18a) already detects a real text change and keeps the
     old copy under `corpus/cache/<id>/history/`. Item 31 turns a PDF into an `RoeSpec`. Joining
     them gives the paid hook of the business plan ("the venue changed its spec; here is what
@@ -791,6 +791,14 @@ Every item must leave `uv run ruff check .`, `uv run ruff format --check .` and
     - The watch test from 18a with tabular PDFs writes the changes page and the breaking count.
     - Output is byte-identical over two runs.
     - DECISIONS entry for the RoE classification rules. No new dependency.
+    Done (decision D41): `concord.roe_diff.diff_roe` (classification in D41, both citations on every
+    change, `--provenance` as D29), `concord.roe_read.read_roe_orchestra` (reads Concord's own RoE files
+    back; real outputs round-trip byte for byte), `concord diff OLD NEW` dispatching on RoE files,
+    `concord tables-diff OLD NEW --source-id ID [--html] [--format] [--provenance]
+    [--fail-on-breaking]`, and `corpus watch` writing `changes-<old8>-<new8>.html` and the breaking
+    count (`watch.json`, linked from `watch.html`) when a PDF's text changes. `Change` gained optional
+    `old_citation`/`new_citation` (omitted from JSON when absent, so algo diffs are unchanged). Tests:
+    `tests/test_roe_diff.py`. No new dependency.
 34. `todo` (next) RoE pages. `concord site` and `concord library` render an RoE Orchestra file:
     messages, fields and code sets, each with its quote and page, in the house style. Then the
     five public RoE repositories can go in the demo library next to the algo specs.

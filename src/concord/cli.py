@@ -34,6 +34,8 @@ from concord.pdf import Page, read_pdf
 from concord.pipeline import DEFAULT_OUT, convert_source
 from concord.review import build_review
 from concord.roe import build_roe, write_roe_orchestra
+from concord.roe_diff import changes_html, diff_roe, roe_from_pages
+from concord.roe_read import looks_like_roe, read_roe_orchestra
 from concord.site import write_site
 from concord.tables import audit_fields, audit_html, extract_fields, fields_json
 from concord.verify import verify_spec
@@ -64,6 +66,15 @@ def _root_element(data: bytes) -> tuple[str, str | None]:
     except etree.XMLSyntaxError as exc:
         raise ValueError(f"not well-formed XML: {exc}") from exc
     raise ValueError("empty document; expected a FIXatdl or Orchestra file")
+
+
+def _roe_file(path: str):
+    """The RoeSpec of a rules-of-engagement Orchestra file, or None for any other file."""
+    p = Path(path)
+    if p.suffix == ".json":
+        return None
+    data = p.read_bytes()
+    return read_roe_orchestra(data) if looks_like_roe(data) else None
 
 
 def _load(path: str) -> AlgoSpec:
@@ -224,6 +235,14 @@ def main(argv: list[str] | None = None) -> int:
     tb.add_argument("--out", help="write fields.json here and audit.html beside it")
     tb.add_argument("--to", choices=["orchestra"], help="also write the messages as Orchestra")
     tb.add_argument("--roe-out", metavar="FILE", help="where --to orchestra writes (roe.xml)")
+    td = sub.add_parser("tables-diff", help="diff the rules of engagement of two PDF versions")
+    td.add_argument("old")
+    td.add_argument("new")
+    td.add_argument("--source-id", required=True, help="source id used in citations")
+    td.add_argument("--format", choices=["text", "json"], default="text")
+    td.add_argument("--html", help="also write the changes page here")
+    td.add_argument("--provenance", action="store_true", help="also report moved citations")
+    td.add_argument("--fail-on-breaking", action="store_true", help="exit 2 on a breaking change")
     mc = sub.add_parser("mcp", help="run a read-only MCP server on stdio (needs the mcp extra)")
     mc.add_argument(
         "--library",
@@ -241,7 +260,13 @@ def main(argv: list[str] | None = None) -> int:
         elif args.cmd == "inspect":
             print(_inspect(_load(args.file)))
         elif args.cmd == "diff":
-            report = diff_specs(_load(args.old), _load(args.new), provenance=args.provenance)
+            old_roe, new_roe = _roe_file(args.old), _roe_file(args.new)
+            if (old_roe is None) != (new_roe is None):
+                raise ValueError("cannot compare a rules-of-engagement file with an algo spec")
+            if old_roe is not None and new_roe is not None:
+                report = diff_roe(old_roe, new_roe, provenance=args.provenance)
+            else:
+                report = diff_specs(_load(args.old), _load(args.new), provenance=args.provenance)
             print(report.to_json() if args.format == "json" else report.to_text())
             if args.fail_on_breaking and report.has_breaking:
                 return 2
@@ -351,6 +376,21 @@ def main(argv: list[str] | None = None) -> int:
             else:
                 files = build_review(args.out_dir, args.source)
                 print(f"wrote {len(files)} files to {Path(args.out_dir) / 'review'}")
+        elif args.cmd == "tables-diff":
+            tables_report = diff_roe(
+                roe_from_pages(_read_pages(args.old), args.source_id),
+                roe_from_pages(_read_pages(args.new), args.source_id),
+                provenance=args.provenance,
+            )
+            if args.html:
+                target = Path(args.html)
+                target.parent.mkdir(parents=True, exist_ok=True)
+                title = f"{args.source_id}: what changed in the rules of engagement"
+                target.write_text(changes_html(tables_report, title), encoding="utf-8")
+            text = tables_report.to_json() if args.format == "json" else tables_report.to_text()
+            print(text)
+            if args.fail_on_breaking and tables_report.has_breaking:
+                return 2
         elif args.cmd == "tables":
             report = extract_fields(_read_pages(args.source), args.source_id)
             dictionary = None

@@ -6,12 +6,11 @@
 
 ## Last run
 
-**2026-12-04 (daily firing) — rules of engagement to Orchestra (backlog 31, D40).** Worker made
-`concord tables PDF --to orchestra --roe-out roe.xml` write a FIX Orchestra repository from a
-document's field tables, with no model call: messages, fields, code sets, and a quoted citation on every
-element. It also fixed four table clean-ups (split names, date formats, repeated codes, headings). On the
-five cached PDFs it wrote five repositories that all validate against the Orchestra schema (2 to 7
-messages each). The API key is still not visible here (Needs owner 8). No new dependency.
+**2026-12-05 (daily firing) — rules-of-engagement diff (backlog 33, D41).** Worker built the diff of
+two versions of a public spec with no model call: `concord tables-diff OLD.pdf NEW.pdf` and `concord diff`
+on two RoE Orchestra files list breaking, additive and cosmetic changes, each with the quoted source
+text from both versions. `corpus watch` now writes that changes page and the breaking count when a
+tabular spec changes. The API key is still not visible here (Needs owner 8). No new dependency.
 
 ## Needs owner
 
