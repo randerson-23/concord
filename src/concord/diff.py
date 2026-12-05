@@ -32,6 +32,15 @@ class Change:
     message: str
     old: str | None = None
     new: str | None = None
+    old_citation: str | None = None  # where the old and new documents say it (RoE diffs only)
+    new_citation: str | None = None
+
+    def to_dict(self) -> dict[str, Any]:
+        out = asdict(self)
+        for key in ("old_citation", "new_citation"):
+            if out[key] is None:  # algo-spec diffs have none: their output keeps its shape
+                del out[key]
+        return out
 
 
 @dataclass
@@ -48,7 +57,7 @@ class DiffReport:
     def to_dict(self) -> dict[str, Any]:
         return {
             "summary": {s: len(self.by_severity(s)) for s in SEVERITIES},
-            "changes": [asdict(c) for c in self.changes],
+            "changes": [c.to_dict() for c in self.changes],
         }
 
     def to_json(self) -> str:
@@ -64,7 +73,12 @@ class DiffReport:
             if not group:
                 continue
             lines += ["", sev.upper()]
-            lines += [f"  {c.path}: {c.message}" for c in group]
+            for c in group:
+                lines.append(f"  {c.path}: {c.message}")
+                if c.old_citation:
+                    lines.append(f"      was: {c.old_citation}")
+                if c.new_citation:
+                    lines.append(f"      now: {c.new_citation}")
         return "\n".join(lines)
 
 

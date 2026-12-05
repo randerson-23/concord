@@ -221,7 +221,7 @@ def write_roe_orchestra(spec: RoeSpec) -> bytes:
         used: set[str] = set()
         for i, code in enumerate(f.codes[: _CODES_PER_SET - 1], start=1):
             base = sanitize_name(
-                re.sub(r"[^A-Za-z0-9]+", "", code.meaning) or f"Code_{code.value}", "C"
+                re.sub(r"[^A-Za-z0-9_]+", "", code.meaning) or f"Code_{code.value}", "C"
             )
             name, n = base, 2
             while name in used:

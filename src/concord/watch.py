@@ -21,6 +21,8 @@ from typing import Any
 
 from concord import corpus
 from concord.corpus import FETCHABLE_KINDS, _check, _select, doc_path, text_signature
+from concord.pdf import PdfError
+from concord.roe_diff import changes_html, diff_pdfs
 
 DEFAULT_OUT = Path("corpus/out")
 GONE = (404, 410)
@@ -60,6 +62,22 @@ def _stale(out_root: Path, sid: str, text_sha: str | None, changed_now: bool) ->
     if used is None:  # an older output: cannot tell, so trust this run's verdict
         return changed_now
     return used != text_sha
+
+
+def _changes_page(
+    sid: str, target: Path, old_copy: Path, shas: tuple[str, str], info: dict[str, Any], event: dict
+) -> None:
+    """Diff the rules of engagement of the old and new PDF and write the changes page."""
+    try:
+        report = diff_pdfs(old_copy, target, sid)
+    except (PdfError, ValueError, OSError, KeyError):
+        return  # not a tabular spec, or unreadable: the text change alone is reported
+    name = f"changes-{shas[0][:8]}-{shas[1][:8]}.html"
+    title = f"{sid}: what changed in the rules of engagement"
+    (target.parent / name).write_text(changes_html(report, title), encoding="utf-8")
+    breaking = len(report.by_severity("breaking"))
+    info["changes_page"], info["breaking"] = f"{sid}/{name}", breaking
+    event["breaking"] = breaking
 
 
 def _state_entry(state: dict[str, Any], sid: str) -> dict[str, Any]:
@@ -143,6 +161,9 @@ def watch_sources(
                 target.write_bytes(body)
                 corpus._write_meta(target.parent, entry, body, at, validators)
                 meta = _json(meta_path, {})
+                if outcome == "changed" and entry["kind"] == "pdf" and event is not None:
+                    old_copy = target.parent / "history" / f"{old_sha}{target.suffix}"
+                    _changes_page(sid, target, old_copy, (old_sha, new_sha), info, event)
             elif validators:  # same bytes: keep the freshest validators
                 corpus._write_meta(
                     target.parent, entry, body, meta.get("fetched_at", at), validators
@@ -174,9 +195,16 @@ def render_watch(state: dict[str, Any]) -> str:
             info.get("status", "-"),
             stale,
         ]
-        rows.append("<tr>" + "".join(f"<td>{escape(str(c))}</td>" for c in cells) + "</tr>")
+        page = info.get("changes_page")
+        extra = (
+            f'<td><a href="{escape(page)}">{info.get("breaking", 0)} breaking</a></td>'
+            if page
+            else "<td></td>"
+        )
+        rows.append("<tr>" + "".join(f"<td>{escape(str(c))}</td>" for c in cells) + extra + "</tr>")
     head = "".join(
-        f"<th>{h}</th>" for h in ("Source", "Last checked", "Last changed", "Status", "Spec")
+        f"<th>{h}</th>"
+        for h in ("Source", "Last checked", "Last changed", "Status", "Spec", "Changes")
     )
     return (
         '<!DOCTYPE html>\n<html lang="en"><head><meta charset="utf-8"><title>Spec watch</title>'
