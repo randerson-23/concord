@@ -62,3 +62,18 @@ member-only, manual tool aimed at publishers. Our free public spec browser
   <https://a-teaminsight.com/briefs/fix-trading-community-adopts-automated-development-workflow-for-the-fix-standard/>
   *Implication:* Orchestra output from Concord should use the Score DSL for
   conditional rules (backlog 9b), so it fits the tooling the community now uses.
+
+## 2026-12-05 (scheduled competitive check)
+
+- No new PDF → FIXatdl or PDF → Orchestra tool found (searches: "FIX Orchestra rules of engagement PDF
+  conversion tool 2026", "FIXatdl AI generation broker algo spec November 2026").
+- FIX's own route is still the reverse direction: Orchestra Server (member-only) and the open-source
+  Tablature + Pandoc produce a PDF RoE *from* Orchestra. Concord's `tables --to orchestra` (D40) goes
+  PDF → Orchestra, which neither does. EMEA 2026 "Protocol Interoperability" deck covers protocol
+  conversion, not documents.
+  <https://cdnws.fixtrading.org/wp-content/uploads/2025/06/Nordic-2025-RoE-with-Orchestra.pdf>
+  <https://cdnws.fixtrading.org/wp-content/uploads/2026/03/EMEA-2026-Protocol-Interoperability.pdf>
+- FIXatdl: v1.2 schema (six XSDs) is listed on fixtrading.org; FIXSIM's user guide (updated
+  2026-08-13) still accepts only 1.0/1.1. Our writer targets 1.1, which remains the safe default.
+  <https://www.fixtrading.org/?p=62020> <https://www.fixsim.com/userguide/algotickets>
+- Next check: 2026-12-19.

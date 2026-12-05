@@ -756,6 +756,44 @@ Every item must leave `uv run ruff check .`, `uv run ruff format --check .` and
     `tests/test_tables.py`. Follow-ups: a message type from the dictionary's message names (many NYSE
     Gateway sections have no `MsgType = X` line, so 103 facts are unplaced); repeating groups are
     flat field refs with a note, not Orchestra groups.
+33. `todo` **Rules-of-engagement diff: what changed between two versions of a public spec, no model
+    call.** (Added 2026-12-05.) Change-watch (18a) already detects a real text change and keeps the
+    old copy under `corpus/cache/<id>/history/`. Item 31 turns a PDF into an `RoeSpec`. Joining
+    them gives the paid hook of the business plan ("the venue changed its spec; here is what
+    breaks") today, for the five tabular public specs, without waiting for the key (18b stays
+    for the prose algo specs). The 2026-12-05 competitive check found no tool that does this: FIX's
+    own tooling goes Orchestra → PDF, not back.
+    Do this:
+    - `concord.roe_diff.diff_roe(old: RoeSpec, new: RoeSpec) -> DiffReport`, reusing the `Change`
+      and `DiffReport` shapes from `diff.py` so the text, JSON and HTML renderers work unchanged.
+      Match messages by `msg_type` and fields by tag. Classify the changes:
+      - **Breaking:** a message removed; a field ref removed from a message; optional becoming
+        required; a field's type changed; a code removed from a code set; a field added as
+        required.
+      - **Additive:** a message added; an optional field ref added; required becoming optional;
+        a code added.
+      - **Cosmetic:** a name or description changed for the same tag; citation drift (page or
+        quote) only, and only with `--provenance`, as D29.
+      Every change carries the old and new citations.
+    - CLI:
+      - `concord diff OLD NEW` already sniffs the input format (item 28). When both sides are RoE
+        Orchestra files from item 31, dispatch to `diff_roe`.
+      - `concord tables-diff OLD.pdf NEW.pdf --source-id ID [--html out.html]` runs the
+        extraction on both PDFs and diffs them in one step.
+    - `corpus watch`: when a source is `changed` and both the history copy and the new copy are
+      PDFs with tag tables, write `corpus/cache/<id>/changes-<old8>-<new8>.html` and link it from
+      `watch.html`. The breaking count goes in `watch.json`.
+    Acceptance:
+    - Two synthetic PDFs (test-generated) that differ by one removed field, one optional field
+      becoming required, one added code and one renamed field: exactly those four changes, with
+      the right classes and citations on both sides.
+    - The same PDF twice gives no changes.
+    - The watch test from 18a with tabular PDFs writes the changes page and the breaking count.
+    - Output is byte-identical over two runs.
+    - DECISIONS entry for the RoE classification rules. No new dependency.
+34. `todo` (next) RoE pages. `concord site` and `concord library` render an RoE Orchestra file:
+    messages, fields and code sets, each with its quote and page, in the house style. Then the
+    five public RoE repositories can go in the demo library next to the algo specs.
 32. `todo` (later) Tables to algo spec. For algo specs whose strategy values appear in a table,
     build an `AlgoSpec` from the New Order Single section: user-defined tags become parameters,
     and the identifier's cited values become strategies. Never invent wire values (see the 31
