@@ -799,9 +799,39 @@ Every item must leave `uv run ruff check .`, `uv run ruff format --check .` and
     count (`watch.json`, linked from `watch.html`) when a PDF's text changes. `Change` gained optional
     `old_citation`/`new_citation` (omitted from JSON when absent, so algo diffs are unchanged). Tests:
     `tests/test_roe_diff.py`. No new dependency.
-34. `todo` (next) RoE pages. `concord site` and `concord library` render an RoE Orchestra file:
-    messages, fields and code sets, each with its quote and page, in the house style. Then the
-    five public RoE repositories can go in the demo library next to the algo specs.
+34. `todo` **RoE pages: browsable pages for a rules-of-engagement repository, plus RoE specs in
+    the library.** (Sharpened 2026-12-06.) Items 29–33 turn public RoE PDFs into cited
+    Orchestra files and diffs, but a person can only look at XML or JSON today. This item makes
+    them showable: the owner can open one page and see, for example, NYSE Pillar to Algo's New
+    Order Single, field by field, each with the PDF quote.
+    Do this:
+    - `concord.roe_site.render_roe_site(spec: RoeSpec) -> dict[str, str]`, reusing `site.py`'s
+      house style, `slugify` and `_page` helpers (move shared helpers into `html.py` if needed):
+      - `index.html` has the title, source id, a count of messages, fields and code sets, and
+        one row per message: name, MsgType, and the number of required and optional refs.
+      - `messages/<slug>.html` lists the refs in document order: tag, name, type, presence,
+        a code-set link, and the quote with its page. Header and trailer components appear
+        once, linked.
+      - `fields.html` is every field by tag, the messages that use it, its user-defined flag
+        (5000–9999 and 20000 and up), and the dictionary-name mismatch from the item-29 audit
+        when present.
+      - `codesets.html` lists each code with its meaning and quote.
+      Every quote is HTML-escaped. No JavaScript. Output is deterministic.
+    - `concord site FILE --out DIR` sniffs the input (D37): an RoE Orchestra file renders with
+      `render_roe_site`, an algo spec as today.
+    - `concord library` accepts RoE files next to algo specs. The index gets a "Rules of
+      engagement" section with source, messages, fields, user-defined fields and cited/total
+      (every RoE element has a citation, so this should read 100%), sorted as D27.
+    - `concord tables PDF --to orchestra --site DIR` writes the pages in the same step.
+    Acceptance:
+    - The item-31 synthetic PDF gives a site with the expected messages, fields and code sets.
+      Every element's quote appears on its page.
+    - A synthetic library with one algo spec and one RoE file lists both sections.
+    - An RoE file whose quote holds `<script>` renders it escaped.
+    - Output is byte-identical over two runs.
+    - Local check (not a test, hard rule 2): build a library from the five cached RoE PDFs and
+      record the counts in the DECISIONS entry.
+    No new dependency.
 32. `todo` (later) Tables to algo spec. For algo specs whose strategy values appear in a table,
     build an `AlgoSpec` from the New Order Single section: user-defined tags become parameters,
     and the identifier's cited values become strategies. Never invent wire values (see the 31
