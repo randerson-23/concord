@@ -526,3 +526,21 @@ real outputs round-trip byte for byte (the code-name rule keeps underscores so `
 history copy against the new one; if both have tag tables it writes the changes page next to the
 document and records `changes_page` and `breaking` for the source and the event, and if not (no tables,
 unreadable) it records only the text change. No new dependency.
+
+## D42 · 2026-12-06 · RoE pages: same house style, every element shows its quote
+
+`render_roe_site` reuses `site.STYLE_CSS` and `slugify` and writes `index.html` (counts, one row per
+message with required and optional counts), `messages/<slug>.html` (refs in document order: tag, name,
+type, presence with a conditional or group note, a code-set link, source page and quote),
+`components.html` (header and trailer once, linked from every message), `fields.html` (every field by
+tag with the messages that use it, a `user-defined` badge for tags 5000-9999 and 20000-39999, and a
+`document says X` badge when the dictionary's name replaced the document's, kept in
+`RoeField.doc_name`) and `codesets.html` (value, meaning, source). Every quote is escaped; there is no
+JavaScript; output is deterministic. `concord library` accepts RoE Orchestra files as well as algo specs
+(`library.render_library(entries, roe)`): RoE files get `roe-<source>/` pages and a "Rules of
+engagement" table (messages, fields, user-defined fields, cited elements, sorted by source id). Every
+RoE element carries a quote by construction, so the cited share reads 100%. Local check on the five
+cached PDFs (2026-12-06, not a test): library of 47 files; messages / fields / user-defined / cited
+elements: CommanderFX 2 / 184 / 42 / 379 of 379; NYSE Floor Broker 5 / 85 / 38 / 448 of 448; NYSE Gateway
+7 / 48 / 10 / 240 of 240; NYSE To Algo 6 / 60 / 8 / 250 of 250; Quod 2 / 56 / 0 / 121 of 121. No new
+dependency.

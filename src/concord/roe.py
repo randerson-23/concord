@@ -50,6 +50,7 @@ class RoeField:
     datatype: str
     citation: Citation
     codes: list[RoeCode] = field(default_factory=list)
+    doc_name: str | None = None  # the document's own name when the dictionary's name replaced it
 
 
 @dataclass
@@ -160,6 +161,9 @@ def _add_field(spec: RoeSpec, f: FieldFact, where: str, dictionary: FixDictionar
     have = spec.fields.get(f.tag)
     if have is None:
         have = spec.fields[f.tag] = RoeField(f.tag, name, datatype, f.citation)
+        theirs = re.sub(r"[^a-z0-9]", "", name.lower())
+        if standard is not None and f.name and re.sub(r"[^a-z0-9]", "", f.name.lower()) != theirs:
+            have.doc_name = f.name
     elif f.name and standard is None and sanitize_name(f.name, "F") != have.name:
         spec.warnings.append(f"{where}: name {f.name!r} differs from {have.name!r}; kept the first")
     known = {c.value for c in have.codes}

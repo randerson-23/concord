@@ -799,7 +799,7 @@ Every item must leave `uv run ruff check .`, `uv run ruff format --check .` and
     count (`watch.json`, linked from `watch.html`) when a PDF's text changes. `Change` gained optional
     `old_citation`/`new_citation` (omitted from JSON when absent, so algo diffs are unchanged). Tests:
     `tests/test_roe_diff.py`. No new dependency.
-34. `todo` **RoE pages: browsable pages for a rules-of-engagement repository, plus RoE specs in
+34. `done 2026-12-06` **RoE pages: browsable pages for a rules-of-engagement repository, plus RoE specs in
     the library.** (Sharpened 2026-12-06.) Items 29–33 turn public RoE PDFs into cited
     Orchestra files and diffs, but a person can only look at XML or JSON today. This item makes
     them showable: the owner can open one page and see, for example, NYSE Pillar to Algo's New
@@ -832,6 +832,12 @@ Every item must leave `uv run ruff check .`, `uv run ruff format --check .` and
     - Local check (not a test, hard rule 2): build a library from the five cached RoE PDFs and
       record the counts in the DECISIONS entry.
     No new dependency.
+    Done (decision D42): `concord.roe_site.render_roe_site(RoeSpec)` (index, a page per message,
+    `components.html` for header and trailer, `fields.html`, `codesets.html`); `concord site FILE OUT`
+    sniffs an RoE Orchestra file; `concord library` takes RoE files next to algo specs and lists them
+    under "Rules of engagement"; `concord tables PDF --to orchestra --roe-out F --site DIR` writes the
+    pages in one step. Tests: `tests/test_roe_site.py`. The command is `concord site FILE OUT_DIR`
+    (the existing positional form), not `--out`. No new dependency.
 32. `todo` (later) Tables to algo spec. For algo specs whose strategy values appear in a table,
     build an `AlgoSpec` from the New Order Single section: user-defined tags become parameters,
     and the identifier's cited values become strategies. Never invent wire values (see the 31

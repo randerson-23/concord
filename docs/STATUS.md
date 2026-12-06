@@ -6,11 +6,11 @@
 
 ## Last run
 
-**2026-12-05 (daily firing) — rules-of-engagement diff (backlog 33, D41).** Worker built the diff of
-two versions of a public spec with no model call: `concord tables-diff OLD.pdf NEW.pdf` and `concord diff`
-on two RoE Orchestra files list breaking, additive and cosmetic changes, each with the quoted source
-text from both versions. `corpus watch` now writes that changes page and the breaking count when a
-tabular spec changes. The API key is still not visible here (Needs owner 8). No new dependency.
+**2026-12-06 (daily firing) — RoE pages (backlog 34, D42).** Worker made the cited rules-of-engagement
+files browsable: `concord site roe.xml OUT` writes an index, a page per message, header and trailer,
+every field and every code set, each with the quote and page it came from. `concord library` now lists
+RoE files next to algo specs, so the five public specs can sit in one demo library (47 files built
+locally, every element cited). The API key is still not visible here (Needs owner 8). No new dependency.
 
 ## Needs owner
 
