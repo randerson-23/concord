@@ -17,6 +17,8 @@ from pathlib import Path
 from typing import Any
 
 from concord.ir import AlgoSpec
+from concord.roe import RoeSpec
+from concord.roe_site import element_counts, is_user_defined, render_roe_site
 from concord.site import STYLE_CSS, render_site, slugify, strategy_slugs
 
 UNKNOWN_PROVIDER = "(unknown provider)"
@@ -104,8 +106,37 @@ def _page(body: str) -> str:
     )
 
 
-def render_library(entries: Sequence[LibraryEntry]) -> dict[str, str]:
-    """Relative path -> content, in a stable order, whatever order ``entries`` arrive in."""
+def _roe_section(roe: Sequence[RoeSpec], files: dict[str, str]) -> list[str]:
+    """Pages for each rules-of-engagement spec under ``roe-<source>/`` and the index section."""
+    ordered = sorted(roe, key=lambda r: (r.source_id.lower(), r.source_id, len(r.fields)))
+    rows = []
+    used: set[str] = set()
+    for spec in ordered:
+        base = "roe-" + slugify(spec.source_id)
+        slug, n = base, 2
+        while slug in used:
+            slug, n = f"{base}-{n}", n + 1
+        used.add(slug)
+        for rel, text in render_roe_site(spec).items():
+            files[f"{slug}/{rel}"] = text
+        cited, total = element_counts(spec)
+        custom = sum(1 for t in spec.fields if is_user_defined(t))
+        rows.append(
+            f'<tr><td><a href="{escape(slug)}/index.html">{escape(spec.source_id)}</a></td>'
+            f"<td>{len(spec.messages)}</td><td>{len(spec.fields)}</td><td>{custom}</td>"
+            f"<td>{cited} / {total} cited</td></tr>"
+        )
+    if not rows:
+        return []
+    return [
+        "<h2>Rules of engagement</h2>",
+        "<table><tr><th>Source</th><th>Messages</th><th>Fields</th><th>User-defined fields</th>"
+        f"<th>Cited elements</th></tr>{''.join(rows)}</table>",
+    ]
+
+
+def render_library(entries: Sequence[LibraryEntry], roe: Sequence[RoeSpec] = ()) -> dict[str, str]:
+    """Relative path -> content, in a stable order, whatever order the inputs arrive in."""
     ordered = sorted(entries, key=_sort_key)
     slugs = _library_slugs(ordered)
     files: dict[str, str] = {"style.css": STYLE_CSS}
@@ -140,21 +171,26 @@ def render_library(entries: Sequence[LibraryEntry]) -> dict[str, str]:
     ]
     body = [
         "<h1>Spec library</h1>",
-        f"<p>{len(ordered)} specs, {len(finder)} strategies.</p>",
+        f"<p>{len(ordered)} specs, {len(finder)} strategies"
+        + (f", {len(roe)} rules-of-engagement files" if roe else "")
+        + ".</p>",
         "<h2>Providers</h2>",
         f"<table>{''.join(providers)}</table>",
         "<h2>Strategy finder</h2>",
         "<table><tr><th>Provider</th><th>Strategy</th><th>Wire value</th></tr>"
         f"{''.join(rows)}</table>",
+        *_roe_section(roe, files),
     ]
     files["index.html"] = _page("\n".join(body))
     return dict(sorted(files.items()))
 
 
-def write_library(entries: Sequence[LibraryEntry], out_dir: str | Path) -> list[Path]:
+def write_library(
+    entries: Sequence[LibraryEntry], out_dir: str | Path, roe: Sequence[RoeSpec] = ()
+) -> list[Path]:
     out = Path(out_dir)
     written = []
-    for rel, text in render_library(entries).items():
+    for rel, text in render_library(entries, roe).items():
         path = out / rel
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(text.encode("utf-8"))

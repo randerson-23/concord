@@ -36,6 +36,7 @@ from concord.review import build_review
 from concord.roe import build_roe, write_roe_orchestra
 from concord.roe_diff import changes_html, diff_roe, roe_from_pages
 from concord.roe_read import looks_like_roe, read_roe_orchestra
+from concord.roe_site import render_roe_site
 from concord.site import write_site
 from concord.tables import audit_fields, audit_html, extract_fields, fields_json
 from concord.verify import verify_spec
@@ -66,6 +67,16 @@ def _root_element(data: bytes) -> tuple[str, str | None]:
     except etree.XMLSyntaxError as exc:
         raise ValueError(f"not well-formed XML: {exc}") from exc
     raise ValueError("empty document; expected a FIXatdl or Orchestra file")
+
+
+def _write_files(files: dict[str, str], out_dir: str) -> list[Path]:
+    written = []
+    for rel, text in files.items():
+        target = Path(out_dir) / rel
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(text.encode("utf-8"))
+        written.append(target)
+    return written
 
 
 def _roe_file(path: str):
@@ -235,6 +246,9 @@ def main(argv: list[str] | None = None) -> int:
     tb.add_argument("--out", help="write fields.json here and audit.html beside it")
     tb.add_argument("--to", choices=["orchestra"], help="also write the messages as Orchestra")
     tb.add_argument("--roe-out", metavar="FILE", help="where --to orchestra writes (roe.xml)")
+    tb.add_argument(
+        "--site", metavar="DIR", help="also write browsable pages (needs --to orchestra)"
+    )
     td = sub.add_parser("tables-diff", help="diff the rules of engagement of two PDF versions")
     td.add_argument("old")
     td.add_argument("new")
@@ -355,9 +369,16 @@ def main(argv: list[str] | None = None) -> int:
             if any(f.severity == "error" for f in findings):
                 return 2
         elif args.cmd == "site":
-            old = _load(args.diff) if args.diff else None
-            files = write_site(_load(args.spec), args.out_dir, old)
-            print(f"wrote {len(files)} files to {args.out_dir}")
+            roe = _roe_file(args.spec)
+            if roe is not None:
+                if args.diff:
+                    raise ValueError("--diff is not available for a rules-of-engagement file")
+                written = _write_files(render_roe_site(roe), args.out_dir)
+                print(f"wrote {len(written)} files to {args.out_dir}")
+            else:
+                old = _load(args.diff) if args.diff else None
+                files = write_site(_load(args.spec), args.out_dir, old)
+                print(f"wrote {len(files)} files to {args.out_dir}")
         elif args.cmd == "review":
             if args.serve:
                 from concord.review_server import serve
@@ -414,6 +435,8 @@ def main(argv: list[str] | None = None) -> int:
                 target = Path(args.roe_out)
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_bytes(write_roe_orchestra(roe))
+                if args.site:
+                    _write_files(render_roe_site(roe), args.site)
                 print(
                     f"wrote {target}: {len(roe.messages)} messages, {len(roe.fields)} fields, "
                     f"{roe.unplaced} facts without a message type"
@@ -437,7 +460,13 @@ def main(argv: list[str] | None = None) -> int:
                 paths += [str(p) for p in sorted(Path(args.from_corpus).glob("*/spec.json"))]
             if not paths:
                 raise ValueError("no specs: give SPEC files or --from-corpus DIR with */spec.json")
-            files = write_library([entry_for(_load(p), p) for p in paths], args.out_dir)
+            roes = [(p, _roe_file(p)) for p in paths]
+            algo = [p for p, r in roes if r is None]
+            files = write_library(
+                [entry_for(_load(p), p) for p in algo],
+                args.out_dir,
+                [r for _, r in roes if r is not None],
+            )
             print(f"wrote {len(files)} files to {args.out_dir}")
         elif args.cmd == "convert":
             spec = _load(args.file)
