@@ -38,6 +38,12 @@ available locally (they are not committed until their license is confirmed):
 CONCORD_FIXATDL_XSD_DIR=/path/to/xsds uv run pytest
 ```
 
+## Convert your own specification (local, no network)
+
+`uv run concord roe your-spec.pdf --out out/` writes the fields, an audit, a FIX Orchestra file and a
+small website from a PDF you are licensed to use, entirely on your machine. See
+[`docs/quickstart-roe.md`](docs/quickstart-roe.md).
+
 ## MCP server (optional)
 
 `concord mcp` runs a read-only [MCP](https://modelcontextprotocol.io) server on stdio, so an

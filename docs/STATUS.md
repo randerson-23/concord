@@ -6,11 +6,13 @@
 
 ## Last run
 
-**2026-12-06 (daily firing) — RoE pages (backlog 34, D42).** Worker made the cited rules-of-engagement
-files browsable: `concord site roe.xml OUT` writes an index, a page per message, header and trailer,
-every field and every code set, each with the quote and page it came from. `concord library` now lists
-RoE files next to algo specs, so the five public specs can sit in one demo library (47 files built
-locally, every element cited). The API key is still not visible here (Needs owner 8). No new dependency.
+**2026-12-07 (daily firing) — local kit (backlog 35, D43).** Worker built `concord roe your-spec.pdf
+--out out/`: one command that writes the fields, an audit, a FIX Orchestra file, a small website and a
+summary (and, with `--old`, what changed since an earlier version), with a guard that makes any network
+connection fail, so it can be run on a customer's own licensed documents. A one-page quickstart is in
+`docs/quickstart-roe.md`. The cached public PDFs were not in this fresh container, so no new local
+numbers this run. The API key is still not visible here (Needs owner 8); Needs owner 10 is waiting for
+your word. No new dependency.
 
 ## Needs owner
 
@@ -53,3 +55,10 @@ PR or edit this file.
    Reserved." *Recommended:* **Fetch**, meaning we keep fetching it on demand and never commit or
    ship it until a hosted product needs it, and decide then. *Blocks:* nothing today (backlog item 24
    fetches on demand).
+10. **Publish converted venue specs, or only sell the tool? (PM 2026-12-07)** Cboe's FIX spec terms
+    forbid derivative works except for "internal business purposes"; NYSE's carry a copyright notice
+    only (`docs/research/competitors.md`, 2026-12-07). *Recommended one-word answer:* **Tool**. Lead
+    with the local converter and review screen that a customer runs on documents it is licensed for,
+    and publish a converted spec only where its terms allow (NYSE, Quod, CommanderFX today). The
+    alternative, **Library**, means asking venues for permission first. *Blocks:* the scope of item 18
+    (hosted portal); nothing the Worker does this week.

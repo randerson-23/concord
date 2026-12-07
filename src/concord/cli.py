@@ -35,6 +35,7 @@ from concord.pipeline import DEFAULT_OUT, convert_source
 from concord.review import build_review
 from concord.roe import build_roe, write_roe_orchestra
 from concord.roe_diff import changes_html, diff_roe, roe_from_pages
+from concord.roe_kit import NetworkBlockedError, run_kit
 from concord.roe_read import looks_like_roe, read_roe_orchestra
 from concord.roe_site import render_roe_site
 from concord.site import write_site
@@ -257,6 +258,15 @@ def main(argv: list[str] | None = None) -> int:
     td.add_argument("--html", help="also write the changes page here")
     td.add_argument("--provenance", action="store_true", help="also report moved citations")
     td.add_argument("--fail-on-breaking", action="store_true", help="exit 2 on a breaking change")
+    rk = sub.add_parser(
+        "roe", help="convert your own spec PDF locally: fields, audit, Orchestra, pages"
+    )
+    rk.add_argument("pdf", help="the specification (PDF or HTML)")
+    rk.add_argument("--out", required=True, help="folder for the outputs")
+    rk.add_argument("--source-id", help="id used in citations (default: the file name)")
+    rk.add_argument("--fix-version", choices=["4.2", "4.4", "latest"], default="latest")
+    rk.add_argument("--dict-dir", help="folder with the Orchestra dictionary files (never fetched)")
+    rk.add_argument("--old", help="an earlier version of the same document, for changes.html")
     mc = sub.add_parser("mcp", help="run a read-only MCP server on stdio (needs the mcp extra)")
     mc.add_argument(
         "--library",
@@ -397,6 +407,17 @@ def main(argv: list[str] | None = None) -> int:
             else:
                 files = build_review(args.out_dir, args.source)
                 print(f"wrote {len(files)} files to {Path(args.out_dir) / 'review'}")
+        elif args.cmd == "roe":
+            kit = run_kit(
+                args.pdf,
+                args.out,
+                source_id=args.source_id,
+                fix_version=args.fix_version,
+                dict_dir=args.dict_dir,
+                old=args.old,
+            )
+            print(kit.summary)
+            print(f"wrote {len(kit.files)} files to {kit.out_dir}")
         elif args.cmd == "tables-diff":
             tables_report = diff_roe(
                 roe_from_pages(_read_pages(args.old), args.source_id),
@@ -483,7 +504,7 @@ def main(argv: list[str] | None = None) -> int:
                     )
             else:
                 sys.stdout.buffer.write(write_fixatdl(spec))
-    except (FixatdlError, ValueError, OSError, RuntimeError) as exc:
+    except (FixatdlError, ValueError, OSError, RuntimeError, NetworkBlockedError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
     return 0

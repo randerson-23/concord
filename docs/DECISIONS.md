@@ -544,3 +544,17 @@ cached PDFs (2026-12-06, not a test): library of 47 files; messages / fields / u
 elements: CommanderFX 2 / 184 / 42 / 379 of 379; NYSE Floor Broker 5 / 85 / 38 / 448 of 448; NYSE Gateway
 7 / 48 / 10 / 240 of 240; NYSE To Algo 6 / 60 / 8 / 250 of 250; Quod 2 / 56 / 0 / 121 of 121. No new
 dependency.
+
+## D43 · 2026-12-07 · The local kit proves "nothing leaves the machine" in code
+
+Some venues' spec terms allow conversion only for internal business purposes (STATUS Needs owner 10),
+so the product a desk can use is a converter it runs in-house. `concord roe` does everything from items
+29-34 in one command, and runs it inside `roe_kit.no_network()`, which replaces `socket.socket.connect`,
+`connect_ex`, `socket.create_connection` and `socket.getaddrinfo` with a function that raises
+`NetworkBlockedError` ("a network connection was attempted; `concord roe` runs entirely on this machine
+and makes none"), and restores them afterwards. Outputs are built in memory and written only after the
+guarded block, so a blocked run leaves nothing half-written. The FIX dictionary is read only from
+`--dict-dir` or `CONCORD_FIX_DICT_DIR` (no default folder, no fetch); without one the audit runs its
+dictionary-free checks and the summary says it was skipped. Nothing in the output is time-stamped, so two
+runs are byte-identical, and `summary.txt` always ends "No network access was made." The guard is
+in-process; it does not stop a sub-process, but the command starts none. No new dependency.

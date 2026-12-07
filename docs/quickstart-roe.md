@@ -1,0 +1,44 @@
+# Quickstart: convert your own FIX specification, on your own machine
+
+`concord roe` reads a specification PDF that you are licensed to use and writes, in one step, the
+fields it defines, an audit against the FIX dictionary, a FIX Orchestra file and a small website.
+It makes **no network connection** and needs **no API key**.
+
+## Run it
+
+```sh
+uv sync
+uv run concord roe /path/to/your-spec.pdf --out out/
+open out/site/index.html          # or xdg-open on Linux
+```
+
+Optional:
+
+- `--source-id acme-fix` names the document in citations (default: the file name).
+- `--dict-dir DIR` points at the FIX Orchestra dictionary files, for the audit against the standard
+  names and types. Without it the audit still runs the checks that need no dictionary, and says so.
+- `--old previous-version.pdf` also writes `changes.html`: what changed since that version, as
+  breaking, additive and cosmetic changes.
+
+## What you get
+
+| File | What it is |
+|---|---|
+| `summary.txt` | Counts: tables, rows, fields, messages, rows that could not be quoted, audit findings |
+| `fields.json` | Every field row with its section, message type and the verbatim quote and page it came from |
+| `audit.html` | Names and types that differ from the dictionary, extension values, custom tags, a tag documented two ways |
+| `roe.xml` | A FIX Orchestra 1.0 repository; each element has a `SYNOPSIS` annotation with its source page and quote |
+| `site/` | Browsable pages: messages, fields, code sets. Start at `site/index.html` |
+| `changes.html` | Only with `--old` |
+
+A row is kept only if its text can be found on its page. Rows that cannot are counted in
+`summary.txt` and left out, never guessed.
+
+## Privacy
+
+Everything runs on your machine. The command wraps its work in a guard that makes any network
+connection raise an error, and `summary.txt` ends with "No network access was made." Your document
+and the outputs are not sent anywhere. No account and no API key is needed.
+
+The FIX dictionary is read only from `--dict-dir` (or `CONCORD_FIX_DICT_DIR`); the command never
+downloads it.

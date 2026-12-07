@@ -77,3 +77,17 @@ member-only, manual tool aimed at publishers. Our free public spec browser
   2026-08-13) still accepts only 1.0/1.1. Our writer targets 1.1, which remains the safe default.
   <https://www.fixtrading.org/?p=62020> <https://www.fixsim.com/userguide/algotickets>
 - Next check: 2026-12-19.
+
+## 2026-12-07: venue spec terms limit a public library
+
+Corpus search for more tabular FIX rules-of-engagement PDFs. Cboe Titanium U.S. Equities FIX spec
+(v2.9.63) says: "Other than for internal business purposes, you may not copy, reproduce, distribute,
+publish, display, perform, modify, create derivative works ...". Our Orchestra/site output of it would
+be a derivative work, so it is `restricted`. A search snippet suggests Nasdaq's specs carry similar
+terms (unread, since the host is blocked). NYSE's PDFs carry a copyright notice only.
+
+The implication for the plan: a **public** library of converted venue specs works only where the terms
+allow it (NYSE, Quod, CommanderFX so far). For the rest, the product is the **tool run by the customer
+on documents it is licensed to use** (internal business purposes): a local, no-network converter.
+This favours selling the tool and the review screen over hosting third-party content. See STATUS
+Needs owner 10.
