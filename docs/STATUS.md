@@ -6,11 +6,13 @@
 
 ## Last run
 
-**2026-12-06 (daily firing) — RoE pages (backlog 34, D42).** Worker made the cited rules-of-engagement
-files browsable: `concord site roe.xml OUT` writes an index, a page per message, header and trailer,
-every field and every code set, each with the quote and page it came from. `concord library` now lists
-RoE files next to algo specs, so the five public specs can sit in one demo library (47 files built
-locally, every element cited). The API key is still not visible here (Needs owner 8). No new dependency.
+**2026-12-07 (daily firing) — local kit (backlog 35, D43).** Worker built `concord roe your-spec.pdf
+--out out/`: one command that writes the fields, an audit, a FIX Orchestra file, a small website and a
+summary (and, with `--old`, what changed since an earlier version), with a guard that makes any network
+connection fail, so it can be run on a customer's own licensed documents. A one-page quickstart is in
+`docs/quickstart-roe.md`. The cached public PDFs were not in this fresh container, so no new local
+numbers this run. The API key is still not visible here (Needs owner 8); Needs owner 10 is waiting for
+your word. No new dependency.
 
 ## Needs owner
 

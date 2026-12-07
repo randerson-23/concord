@@ -838,7 +838,7 @@ Every item must leave `uv run ruff check .`, `uv run ruff format --check .` and
     under "Rules of engagement"; `concord tables PDF --to orchestra --roe-out F --site DIR` writes the
     pages in one step. Tests: `tests/test_roe_site.py`. The command is `concord site FILE OUT_DIR`
     (the existing positional form), not `--out`. No new dependency.
-35. `todo` **Local kit: `concord roe PDF --out DIR` for a customer's own documents, proven
+35. `done 2026-12-07` **Local kit: `concord roe PDF --out DIR` for a customer's own documents, proven
     offline.** (Added 2026-12-07.) The PM corpus search found that big venues' specs (Cboe, and
     probably Nasdaq) forbid derivative works except for "internal business purposes" (see
     `docs/research/competitors.md` 2026-12-07 and STATUS Needs owner 10). So the product a desk can
@@ -869,6 +869,11 @@ Every item must leave `uv run ruff check .`, `uv run ruff format --check .` and
       with a clear error, and the normal run makes no connection.
     - With `--old`, `changes.html` lists the expected changes.
     - Output is byte-identical over two runs, apart from nothing time-stamped. No new dependency.
+    Done (decision D43): `concord roe PDF --out DIR [--source-id] [--fix-version] [--dict-dir]
+    [--old]` (`concord.roe_kit.run_kit`) writes `fields.json`, `audit.html`, `roe.xml`, `site/`,
+    `summary.txt` and, with `--old`, `changes.html`, inside a guard that makes any connect, connection or
+    name lookup raise. `docs/quickstart-roe.md` and a README paragraph. Tests: `tests/test_roe_kit.py`.
+    No new dependency.
 32. `todo` (later) Tables to algo spec. For algo specs whose strategy values appear in a table,
     build an `AlgoSpec` from the New Order Single section: user-defined tags become parameters,
     and the identifier's cited values become strategies. Never invent wire values (see the 31
