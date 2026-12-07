@@ -838,6 +838,37 @@ Every item must leave `uv run ruff check .`, `uv run ruff format --check .` and
     under "Rules of engagement"; `concord tables PDF --to orchestra --roe-out F --site DIR` writes the
     pages in one step. Tests: `tests/test_roe_site.py`. The command is `concord site FILE OUT_DIR`
     (the existing positional form), not `--out`. No new dependency.
+35. `todo` **Local kit: `concord roe PDF --out DIR` for a customer's own documents, proven
+    offline.** (Added 2026-12-07.) The PM corpus search found that big venues' specs (Cboe, and
+    probably Nasdaq) forbid derivative works except for "internal business purposes" (see
+    `docs/research/competitors.md` 2026-12-07 and STATUS Needs owner 10). So the product a desk can
+    use is a converter it runs **in-house** on documents it is licensed for, and the first
+    design-partner conversation needs that kit to be one command with a provable no-network
+    promise. Every piece exists (items 29–34); this item packages them.
+    Do this:
+    - `concord roe PDF --out DIR [--source-id ID] [--fix-version ...] [--old OLD.pdf]` writes in one
+      step:
+      - `fields.json`;
+      - `audit.html`;
+      - `roe.xml` (item 31);
+      - `site/` (item 34);
+      - with `--old`, `changes.html` (item 33);
+      - `summary.txt`: counts, unverifiable rows, audit findings and the breaking count.
+      Default `--source-id` is the file stem, slugified.
+    - **No network, enforced:** the command runs inside a guard that makes any socket connect raise
+      (patch `socket.socket.connect` and `socket.create_connection` for the duration). The FIX
+      dictionary is read only from `--dict-dir` or `CONCORD_FIX_DICT_DIR`. If neither is set, skip
+      the dictionary audit with a note, and never fetch. The summary states "No network access was
+      made."
+    - `docs/quickstart-roe.md`: install with `uv`, run on your own PDF, open `site/index.html`, what
+      each output means, and the privacy statement (local only; nothing leaves the machine; no API
+      key needed). Keep it to one page and link it from the README.
+    Acceptance:
+    - On the synthetic PDF from item 31, all outputs are written and the summary counts match.
+    - A test proves the guard: a stub that tries `socket.create_connection` inside the command fails
+      with a clear error, and the normal run makes no connection.
+    - With `--old`, `changes.html` lists the expected changes.
+    - Output is byte-identical over two runs, apart from nothing time-stamped. No new dependency.
 32. `todo` (later) Tables to algo spec. For algo specs whose strategy values appear in a table,
     build an `AlgoSpec` from the New Order Single section: user-defined tags become parameters,
     and the identifier's cited values become strategies. Never invent wire values (see the 31

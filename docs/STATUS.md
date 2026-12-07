@@ -53,3 +53,10 @@ PR or edit this file.
    Reserved." *Recommended:* **Fetch**, meaning we keep fetching it on demand and never commit or
    ship it until a hosted product needs it, and decide then. *Blocks:* nothing today (backlog item 24
    fetches on demand).
+10. **Publish converted venue specs, or only sell the tool? (PM 2026-12-07)** Cboe's FIX spec terms
+    forbid derivative works except for "internal business purposes"; NYSE's carry a copyright notice
+    only (`docs/research/competitors.md`, 2026-12-07). *Recommended one-word answer:* **Tool**. Lead
+    with the local converter and review screen that a customer runs on documents it is licensed for,
+    and publish a converted spec only where its terms allow (NYSE, Quod, CommanderFX today). The
+    alternative, **Library**, means asking venues for permission first. *Blocks:* the scope of item 18
+    (hosted portal); nothing the Worker does this week.

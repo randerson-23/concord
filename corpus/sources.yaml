@@ -394,3 +394,45 @@ sources:
       http://fixprotocol.io/2020/orchestra/repository); OrchestraFIX44.xml 1.5 MB; OrchestraFIX42.xml
       0.7 MB. 847 TargetStrategy = TargetStrategyCodeSet (1 VWAP, 2 Participate, 3 Minimize market
       impact) with unionDataType Reserved1000Plus. Also Examples/NYSE Pillar (binary API demo, unmaintained).
+  - id: cboe-titanium-us-equities-fix
+    title: Cboe Titanium U.S. Equities FIX Specification (v2.9.63)
+    publisher: Cboe Global Markets
+    url: https://cdn.cboe.com/resources/techspec/technical-specifications-cboe-titanium-u-s-equities-fix-specification.pdf
+    kind: pdf
+    found: 2026-12-07
+    terms: >-
+      Read 2026-12-07 (page 1): "This content is owned or licensed by Cboe Global Markets, Inc. ... Other
+      than for internal business purposes, you may not copy, reproduce, distribute, publish, display,
+      perform, modify, create derivative works, transmit ..." Forbids derivative works, so it is
+      restricted. The PM's one-off copy was deleted the same day.
+    license: null
+    use: restricted
+    notes: >-
+      80 pages, FIX 4.2 subset, tabular. The same terms appear to cover the other Cboe Titanium specs
+      (U.S. Options, CFE), which are not fetched. A customer could run Concord on it in-house
+      ("internal business purposes"), but we cannot publish the output.
+  - id: nasdaq-nordic-fix-order-entry
+    title: Nasdaq Nordic FIX Order Entry (v2.02.2 and v2.02.3, 2026)
+    publisher: Nasdaq
+    url: https://www.nasdaq.com/docs/2026/06/03/Nasdaq-Nordic---FIX-Order-Entry-v.2.02.3.pdf
+    kind: pdf
+    found: 2026-12-07
+    terms: >-
+      Not read. The host is not on the environment allowlist (the proxy refused it). A search snippet
+      suggests proprietary or licensed terms; read them before any use.
+    license: null
+    use: unreachable
+    notes: >-
+      Two dated revisions are public (2.02.2 of 2026-02-24 and 2.02.3 of 2026-06-03, which adds
+      DisplayInst 9140 value V). That would make an ideal real RoE-diff pair (item 33) if the terms allow.
+  - id: euronext-optiq-oeg-fix50
+    title: Euronext Optiq OEG FIX 5.0 Messages Interface Specification (external_36 and _38)
+    publisher: Euronext
+    url: https://connect.euronext.com/sites/default/files/it-documentation/optiq-oeg-fix-50-messages-interface-specification-euronext-cash-and-derivatives-markets-external_38.pdf
+    kind: pdf
+    found: 2026-12-07
+    terms: >-
+      Not read. The host is not on the environment allowlist (the proxy refused it).
+    license: null
+    use: unreachable
+    notes: Two revisions are public (_36, _38). That is another possible RoE-diff pair if the terms allow.
