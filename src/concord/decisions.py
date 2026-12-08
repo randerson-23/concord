@@ -27,7 +27,7 @@ from pydantic import ValidationError
 
 from concord.fixatdl import write_fixatdl
 from concord.ir import AlgoSpec, EnumValue, Parameter, Review, Strategy, StrategyEdit
-from concord.orchestra import write_orchestra
+from concord.orchestra import OrchestraError, write_orchestra
 from concord.review import card_ids, load_items
 from concord.site import write_site
 
@@ -235,14 +235,25 @@ def atomic_write(path: Path, data: bytes) -> None:
     os.replace(tmp, path)
 
 
-def write_outputs(root: Path, spec: AlgoSpec) -> None:
-    """Rewrite the spec-derived outputs of a convert folder."""
+def write_outputs(root: Path, spec: AlgoSpec) -> str | None:
+    """Rewrite the spec-derived outputs of a convert folder.
+
+    Returns why ``orchestra.xml`` could not be written (Orchestra allows one name and type per tag,
+    so a tag documented with different codes in different strategies cannot be), else None; the
+    other outputs are written either way.
+    """
     atomic_write(
         root / "spec.json", (spec.model_dump_json(indent=2, exclude_none=True) + "\n").encode()
     )
     atomic_write(root / "strategies.xml", write_fixatdl(spec))
-    atomic_write(root / "orchestra.xml", write_orchestra(spec).xml)
+    problem: str | None = None
+    try:
+        atomic_write(root / "orchestra.xml", write_orchestra(spec).xml)
+    except OrchestraError as exc:
+        problem = str(exc)
+        (root / "orchestra.xml").unlink(missing_ok=True)
     write_site(spec, root / "site")
+    return problem
 
 
 def apply_to_folder(out_dir: str | Path) -> ApplyResult:

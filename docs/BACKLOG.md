@@ -874,7 +874,7 @@ Every item must leave `uv run ruff check .`, `uv run ruff format --check .` and
     `summary.txt` and, with `--old`, `changes.html`, inside a guard that makes any connect, connection or
     name lookup raise. `docs/quickstart-roe.md` and a README paragraph. Tests: `tests/test_roe_kit.py`.
     No new dependency.
-32. `todo` **Tables to an algo spec, first real target: Saxo's public algo tag page (no model
+32. `done 2026-12-08` **Tables to an algo spec, first real target: Saxo's public algo tag page (no model
     call).** (Rewritten 2026-12-08.) The PM ran `concord roe` on the cached HTML sources.
     `saxo-algo-order-fix-tags` (`use: ok`) is a *tabular algo spec*:
     - a "General" table lists 847 TargetStrategy with cited values (`'1' = VWAP`,
@@ -929,6 +929,13 @@ Every item must leave `uv run ruff check .`, `uv run ruff format --check .` and
     - Local check (not a test): run on the cached Saxo page and record strategies, parameters and
       review items in the DECISIONS entry.
     No new dependency.
+    Done (decision D44): HTML table fixes in `concord.tables` (a `Tag Name` and `Supported values`
+    header, the h1/h2 heading as the section and the citation locator, quoted codes, times never
+    codes, a trailing `(D)` in a heading as the message type), `concord.tables_spec.build_algo_spec`
+    and `concord tables FILE --to spec --out DIR` (writes `spec.json`, `strategies.xml`,
+    `orchestra.xml` where Orchestra allows it, `site/`, `review.json`, `source.json`, so `concord
+    review DIR --serve` works). Local numbers on the Saxo page and the five PDFs are in D44. Tests:
+    `tests/test_tables_spec.py`. No new dependency.
 18b. `blocked: needs the API key (STATUS 8)` Change-watch, part 2: on `changed`, re-extract (needs key, 26b) and run `concord diff`
     old vs new spec, then put the D9 breaking/non-breaking report in the alert.
 18. `blocked: hosting decision, after STATUS 2` Hosted spec portal with change-watch alerts (needs hosting decision; after STATUS 2).

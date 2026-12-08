@@ -6,13 +6,13 @@
 
 ## Last run
 
-**2026-12-07 (daily firing) — local kit (backlog 35, D43).** Worker built `concord roe your-spec.pdf
---out out/`: one command that writes the fields, an audit, a FIX Orchestra file, a small website and a
-summary (and, with `--old`, what changed since an earlier version), with a guard that makes any network
-connection fail, so it can be run on a customer's own licensed documents. A one-page quickstart is in
-`docs/quickstart-roe.md`. The cached public PDFs were not in this fresh container, so no new local
-numbers this run. The API key is still not visible here (Needs owner 8); Needs owner 10 is waiting for
-your word. No new dependency.
+**2026-12-08 (daily firing) — tables to an algo spec (backlog 32, D44).** Worker built
+`concord tables FILE --to spec --out DIR`, which turns a tabular algo document into an algo spec with no
+model call: the strategy codes in the identifier table become strategies and wire values, each section's
+rows become parameters, everything cited. On Saxo's public algo-tag page it produces 20 strategies and
+236 parameters, with 2 items for review. That is what live extraction was waiting for, and it needs no
+key. HTML table fixes came with it. The API key is still not visible here (Needs owner 8). No new
+dependency.
 
 ## Needs owner
 

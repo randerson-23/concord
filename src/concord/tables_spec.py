@@ -1,0 +1,190 @@
+"""Tables to an algo spec: an ``AlgoSpec`` from a tabular algo document (item 32, D44).
+
+Some brokers publish their algo menu as tables: one table lists the strategy identifier (tag 847 or
+a user-defined ``*Strategy*`` tag) with its cited codes, then one section per strategy lists its
+tags. The cited codes are the only source of strategies and wire values: a section whose heading
+matches no code becomes a review item, never a strategy with an invented wire value. Every strategy
+and parameter carries the citation of the table row it came from. No model call.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Sequence
+
+from concord.extract import ReviewItem
+from concord.ir import (
+    AlgoSpec,
+    EnumValue,
+    Parameter,
+    ParamType,
+    SourceDocument,
+    Strategy,
+)
+from concord.orchestra import sanitize_name
+from concord.tables import EnumFact, FieldFact
+
+_NONALNUM = re.compile(r"[^a-z0-9]")
+_NUMBERING = re.compile(r"^\d+(?:\.\d+)*\.?\s+")
+_PAREN = re.compile(r"\(([^)]*)\)")
+_HINTS = (
+    (re.compile(r"\b(integer|int|whole number)\b", re.I), ParamType.INT),
+    (re.compile(r"\b(decimal|float|double)\b", re.I), ParamType.FLOAT),
+    (re.compile(r"\b(boolean)\b", re.I), ParamType.BOOLEAN),
+)
+_BY_KEY = {t.value.lower(): t for t in ParamType} | {"utc": ParamType.UTC_TIMESTAMP}
+GENERAL = "(general)"
+
+
+def _norm(text: str) -> str:
+    return _NONALNUM.sub("", text.lower())
+
+
+def _forms(label: str) -> set[str]:
+    """Comparable forms of a label: whole, without parentheses, and the parenthesised part."""
+    out = {_norm(label), _norm(_PAREN.sub("", label))}
+    out |= {_norm(inner) for inner in _PAREN.findall(label)}
+    return {f for f in out if f}
+
+
+def _type(fact: FieldFact) -> ParamType:
+    key = re.sub(r"\[.*?\]|\W", "", fact.type or "").lower()
+    if key in _BY_KEY:
+        return _BY_KEY[key]
+    text = " ".join(filter(None, [fact.type, fact.description, fact.citation.quote]))
+    for pattern, ptype in _HINTS:
+        if pattern.search(text):
+            return ptype
+    return ParamType.STRING
+
+
+def _identifier(facts: Sequence[FieldFact]) -> FieldFact | None:
+    """The strategy identifier: tag 847, else a user-defined ``*Strategy*`` tag with codes."""
+    for f in facts:
+        if f.tag == 847 and len(f.values) >= 1:
+            return f
+    for f in facts:
+        if f.name and "strategy" in f.name.lower() and 5000 <= f.tag < 40000 and f.values:
+            return f
+    return None
+
+
+def _parameter(f: FieldFact, taken: set[str]) -> Parameter:
+    base = sanitize_name(f.name or f"Tag{f.tag}", "P")
+    name, n = base, 2
+    while name in taken:
+        name, n = f"{base}_{n}", n + 1
+    taken.add(name)
+    seen: set[str] = set()
+    enums = []
+    for e in f.values:
+        if e.value not in seen:
+            seen.add(e.value)
+            enums.append(EnumValue(wire_value=e.value, label=e.meaning, citations=[e.citation]))
+    return Parameter(
+        name=name,
+        type=_type(f),
+        fix_tag=f.tag,
+        required=bool(f.required),
+        enum_values=enums,
+        citations=[f.citation],
+    )
+
+
+def build_algo_spec(
+    facts: Sequence[FieldFact], source_id: str, *, kind: str = "pdf", provider: str | None = None
+) -> tuple[AlgoSpec, list[ReviewItem]]:
+    """An ``AlgoSpec`` and review items from the facts of a tabular algo document."""
+    review: list[ReviewItem] = []
+    ident = _identifier(facts)
+    spec = AlgoSpec(
+        provider=provider,
+        sources=[SourceDocument(id=source_id, title=source_id, kind=kind)],  # type: ignore[arg-type]
+    )
+    if ident is None:
+        detail = "no strategy identifier table (tag 847 or a *Strategy* tag with codes)"
+        review.append(ReviewItem(None, "AlgoSpec", "no_identifier", detail))
+        return spec, review
+    spec.strategy_identifier_tag = ident.tag
+
+    sections: dict[str, list[FieldFact]] = {}
+    own_code: dict[str, set[str]] = {}  # codes a section's own identifier row names
+    for f in facts:
+        if f.tag == ident.tag:  # the identifier is not a parameter; a section may restate its code
+            if f is not ident and f.section:
+                own_code.setdefault(f.section, set()).update(e.value for e in f.values)
+            continue
+        sections.setdefault(f.section or GENERAL, []).append(f)
+    for heading in own_code:
+        sections.setdefault(heading, [])
+
+    matched: dict[str, EnumFact] = {}  # section heading -> its code
+    for heading in sections:
+        stated = own_code.get(heading, set())
+        by_value = [c for c in ident.values if c.value in stated]
+        free = bool(by_value) and by_value[0].value not in {c.value for c in matched.values()}
+        if heading != GENERAL and len(stated) == 1 and free:
+            matched[heading] = by_value[0]  # the section names its own code: the strongest match
+            continue
+        title = _NUMBERING.sub("", heading)
+        for code in ident.values:
+            taken_codes = {c.value for c in matched.values()}
+            same = _forms(title) & _forms(code.meaning)
+            if heading != GENERAL and code.value not in taken_codes and same:
+                matched[heading] = code
+                break
+
+    headings = list(sections)
+    first = next((i for i, h in enumerate(headings) if h in matched), None)
+    general = list(sections.get(GENERAL, []))
+    for i, heading in enumerate(headings):
+        if heading == GENERAL or heading in matched:
+            continue
+        if first is not None and i < first:
+            general += sections[heading]  # a table before the first strategy: shared tags
+        else:
+            rows = sections[heading]
+            detail = "no code in the identifier table matches this heading; no strategy created"
+            review.append(
+                ReviewItem(
+                    rows[0].citation.page,
+                    f"Section[@heading='{heading}']",
+                    "section_without_code",
+                    detail,
+                )
+            )
+
+    by_code = {c.value: h for h, c in matched.items()}
+    names: set[str] = set()
+    for code in ident.values:
+        label = sanitize_name(code.meaning, "S")
+        name, n = label, 2
+        while name in names:
+            name, n = f"{label}_{n}", n + 1
+        names.add(name)
+        heading = by_code.get(code.value)
+        own = sections[heading] if heading else []
+        taken: set[str] = set()
+        have: set[int] = set()
+        params: list[Parameter] = []
+        for f in [*general, *own]:
+            if f.tag not in have:  # a tag appears once per strategy; the first row wins
+                have.add(f.tag)
+                params.append(_parameter(f, taken))
+        spec.strategies.append(
+            Strategy(
+                name=name,
+                wire_value=code.value,
+                label=code.meaning,
+                citations=[code.citation],
+                parameters=params,
+            )
+        )
+        if heading is None:
+            detail = f"code {code.value!r} ({code.meaning}) has no section; shared tags only"
+            review.append(
+                ReviewItem(
+                    code.citation.page, f"Strategy[@name='{name}']", "code_without_section", detail
+                )
+            )
+    return spec, review

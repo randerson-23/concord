@@ -19,9 +19,15 @@ from concord.corpus import (
     plan_sources,
     plan_text,
 )
-from concord.decisions import apply_to_folder
+from concord.decisions import apply_to_folder, write_outputs
 from concord.diff import diff_specs
-from concord.extract import AnthropicBackend, RecordingBackend, ReplayBackend, extract_spec
+from concord.extract import (
+    AnthropicBackend,
+    RecordingBackend,
+    ReplayBackend,
+    ReviewItem,
+    extract_spec,
+)
 from concord.fixatdl import FixatdlError, read_fixatdl_file, write_fixatdl
 from concord.fixdict import dictionary_path, load_dictionary
 from concord.html import read_html
@@ -40,6 +46,7 @@ from concord.roe_read import looks_like_roe, read_roe_orchestra
 from concord.roe_site import render_roe_site
 from concord.site import write_site
 from concord.tables import audit_fields, audit_html, extract_fields, fields_json
+from concord.tables_spec import build_algo_spec
 from concord.verify import verify_spec
 from concord.watch import watch_sources
 
@@ -245,7 +252,11 @@ def main(argv: list[str] | None = None) -> int:
     tb.add_argument("--fix-version", choices=["4.2", "4.4", "latest"], default="latest")
     tb.add_argument("--dict-dir", help="directory holding the Orchestra dictionary files")
     tb.add_argument("--out", help="write fields.json here and audit.html beside it")
-    tb.add_argument("--to", choices=["orchestra"], help="also write the messages as Orchestra")
+    tb.add_argument(
+        "--to",
+        choices=["orchestra", "spec"],
+        help="orchestra: also write the messages; spec: build an algo spec, --out is a folder",
+    )
     tb.add_argument("--roe-out", metavar="FILE", help="where --to orchestra writes (roe.xml)")
     tb.add_argument(
         "--site", metavar="DIR", help="also write browsable pages (needs --to orchestra)"
@@ -435,6 +446,31 @@ def main(argv: list[str] | None = None) -> int:
                 return 2
         elif args.cmd == "tables":
             report = extract_fields(_read_pages(args.source), args.source_id)
+            if args.to == "spec":
+                if not args.out:
+                    raise ValueError("--to spec needs --out DIR")
+                kind = "html" if _is_html(args.source) else "pdf"
+                algo, items = build_algo_spec(report.facts, args.source_id, kind=kind)
+                root = Path(args.out)
+                root.mkdir(parents=True, exist_ok=True)
+                problem = write_outputs(root, algo)
+                if problem:
+                    detail = f"orchestra.xml not written: {problem}"
+                    items.append(ReviewItem(None, "AlgoSpec", "orchestra_conflict", detail))
+                review = [i.to_dict() for i in items]
+                (root / "review.json").write_text(json.dumps(review, indent=2) + "\n")
+                info = {
+                    "id": args.source_id,
+                    "kind": kind,
+                    "path": str(Path(args.source).resolve()),
+                }
+                (root / "source.json").write_text(json.dumps(info, indent=2) + "\n")
+                pcount = sum(len(st.parameters) for st in algo.strategies)
+                print(
+                    f"{len(algo.strategies)} strategies, {pcount} parameters, "
+                    f"{len(items)} review items; wrote {root}"
+                )
+                return 2 if items else 0
             dictionary = None
             try:
                 dictionary = load_dictionary(dictionary_path(args.fix_version, args.dict_dir))

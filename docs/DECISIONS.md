@@ -558,3 +558,28 @@ guarded block, so a blocked run leaves nothing half-written. The FIX dictionary 
 dictionary-free checks and the summary says it was skipped. Nothing in the output is time-stamped, so two
 runs are byte-identical, and `summary.txt` always ends "No network access was made." The guard is
 in-process; it does not stop a sub-process, but the command starts none. No new dependency.
+
+## D44 · 2026-12-08 · Tables to an algo spec: codes make strategies, sections make parameters
+
+`build_algo_spec(facts, source_id)` reads a tabular algo document. The identifier is the tag 847 fact
+with codes (else a user-defined `*Strategy*` tag with codes); its cited codes are the only source of
+strategies and wire values. A section matches a code by the strongest evidence first: the section's own
+identifier row naming exactly one code, else the heading compared with the code's label after dropping
+case and punctuation, with and without the parenthesised part, and the parenthesised part alone
+(`TWAP (Time Weighted Average Price)` matches `TWAP`). A matched section's rows become that strategy's
+parameters (type from the column, else `(Integer)`, `(Decimal)`, `(Boolean)` hints in the text, else
+String; required from Required; codes from the row), each cited. The identifier tag is never a
+parameter. Tables before the first matched section, and the General section, are shared: their tags are
+added to every strategy (a tag appears once per strategy, first row wins). This differs from the
+backlog's "a code with no section is a strategy with no parameters": it has the shared ones only, plus a
+review item. A section with no code gives a review item and no strategy: no wire value is ever invented.
+Orchestra allows one name and type per tag, so when strategies give one tag different codes
+`orchestra.xml` is not written and an `orchestra_conflict` review item says why (the other outputs are
+unaffected). HTML pages: the h1 or h2 heading is the section and the citation's locator, so citations pass
+the D26 locator check; a heading ending `(D)` gives the message type; codes may be quoted (`'1' =
+VWAP`, `"Y" = Yes`, curly quotes) and `09:25:00` or `YYYYMMDD-HH:MM:SS` text never yields codes.
+Local check (2026-12-08, not a test, fresh fetch of the public documents): Saxo
+`algo-order-fix-tags` gives 20 strategies and 236 parameters (12 each, 8 for one code with no section),
+2 review items (that code, and the Orchestra conflict on tag 775 BookingType). Coinbase Prime rows
+without a message type fell from 99 to 31 of 115. PDFs unchanged or better: 1,253 facts (was 1,238),
+unverifiable quotes 13 (the same), enum values 1,217. No new dependency.
