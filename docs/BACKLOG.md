@@ -874,10 +874,68 @@ Every item must leave `uv run ruff check .`, `uv run ruff format --check .` and
     `summary.txt` and, with `--old`, `changes.html`, inside a guard that makes any connect, connection or
     name lookup raise. `docs/quickstart-roe.md` and a README paragraph. Tests: `tests/test_roe_kit.py`.
     No new dependency.
-32. `todo` (later) Tables to algo spec. For algo specs whose strategy values appear in a table,
-    build an `AlgoSpec` from the New Order Single section: user-defined tags become parameters,
-    and the identifier's cited values become strategies. Never invent wire values (see the 31
-    note). Re-check against the corpus when a tabular algo menu appears in `sources.yaml`.
+32. `done 2026-12-08` **Tables to an algo spec, first real target: Saxo's public algo tag page (no model
+    call).** (Rewritten 2026-12-08.) The PM ran `concord roe` on the cached HTML sources.
+    `saxo-algo-order-fix-tags` (`use: ok`) is a *tabular algo spec*:
+    - a "General" table lists 847 TargetStrategy with cited values (`'1' = VWAP`,
+      `'1002' = With Volume`, `'1003' = Implementation Shortfall`, ...) plus shared tags 848,
+      849, 111, 12103 and so on;
+    - then one `<h2>` per strategy ("TWAP (Time Weighted Average Price)", "Market On Close (MOC)",
+      "Liquidity Seeking", "Dark", "VWAP FUT", "Iceberg FUT", "Peg", 14 in all), each with
+      "Tag No. | Tag Name | Supported values" tables.
+    That is exactly what live extraction was waiting for, and here it needs no key. Today's output
+    has 144 fields but is unusable as an algo spec, because of these defects:
+    - every `name` is `None` (the header is `Tag No.`, and the `Tag Name` column is not mapped);
+    - every `section` is `None` (HTML headings are not used);
+    - quoted codes such as `'1' = VWAP` and `'Y'= Participation` are not parsed;
+    - times such as `09:25:00` become the enum values `25` and `00`.
+    Coinbase Prime has the same section problem: 64 of 115 rows have no message.
+    Do this:
+    - **HTML table fixes (tables.py):**
+      - Accept `Tag No.`, `Tag #`, `Tag Number` and `FIX Tag` as the tag column, and `Tag Name` and
+        `Field` as the name column.
+      - Take `section` from the nearest preceding `h1`–`h4` (the `locator` of HTML pages already
+        holds a heading, D25).
+      - Parse codes in single or double quotes (`'1' = VWAP`, `"Y" = Yes`, `'Y'= Participation`).
+      - Never take codes from `HH:MM:SS`- or `YYYYMMDD-`-shaped text.
+      - Re-run the five PDFs and confirm their counts do not drop (D39/D40 numbers).
+    - **New `concord.tables_spec.build_algo_spec(facts, source_id) -> (AlgoSpec, review)`:**
+      - Identifier: the fact for tag 847 (or a user-defined tag named like `*Strategy*` with
+        codes). Its cited codes are the only source of strategies and wire values.
+      - Match each section heading to a code label: normalise case and punctuation, compare the
+        heading with and without its parenthesised part, and accept an exact or alias match
+        ("TWAP (Time Weighted Average Price)" ↔ `TWAP`). A matched section becomes a `Strategy`
+        with that wire value; its rows become `Parameter`s (type from the column or description
+        hints such as `(Integer)` and `(Decimal)`, required from Required, enum values from
+        Supported values), every one cited.
+      - The "General" (unmatched, before the first strategy) section's tags are shared
+        parameters: attach them to every strategy, and note this in DECISIONS.
+      - A code with no matching section becomes a strategy with no parameters plus a review
+        item. A section with no matching code becomes a review item only, never a strategy
+        with an invented wire value.
+    - **CLI:** `concord tables FILE --to spec --out DIR` writes `spec.json`, `strategies.xml`
+      (FIXatdl), `orchestra.xml`, `site/` and `review.json` through the existing pipeline writers,
+      so `concord review DIR --serve` works on it.
+    Acceptance:
+    - A synthetic HTML fixture shaped like the Saxo page (written by the test, hard rule 2), with a
+      General table holding a quoted 847 code list, three strategy sections (one with a
+      parenthesised name), one code with no section and one section with no code. It gives three
+      matched strategies with the right wire values and parameters, one parameter-less strategy
+      plus a review item, one review item for the orphan section, and every fact cited and
+      verified.
+    - Times are not parsed as codes.
+    - The PDF regression counts are unchanged or better.
+    - Output is byte-identical over two runs.
+    - Local check (not a test): run on the cached Saxo page and record strategies, parameters and
+      review items in the DECISIONS entry.
+    No new dependency.
+    Done (decision D44): HTML table fixes in `concord.tables` (a `Tag Name` and `Supported values`
+    header, the h1/h2 heading as the section and the citation locator, quoted codes, times never
+    codes, a trailing `(D)` in a heading as the message type), `concord.tables_spec.build_algo_spec`
+    and `concord tables FILE --to spec --out DIR` (writes `spec.json`, `strategies.xml`,
+    `orchestra.xml` where Orchestra allows it, `site/`, `review.json`, `source.json`, so `concord
+    review DIR --serve` works). Local numbers on the Saxo page and the five PDFs are in D44. Tests:
+    `tests/test_tables_spec.py`. No new dependency.
 18b. `blocked: needs the API key (STATUS 8)` Change-watch, part 2: on `changed`, re-extract (needs key, 26b) and run `concord diff`
     old vs new spec, then put the D9 breaking/non-breaking report in the alert.
 18. `blocked: hosting decision, after STATUS 2` Hosted spec portal with change-watch alerts (needs hosting decision; after STATUS 2).

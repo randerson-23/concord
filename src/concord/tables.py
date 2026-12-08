@@ -25,15 +25,22 @@ from concord.verify import fold
 
 _NONALNUM = re.compile(r"[^a-z0-9]")
 _TAG = {"tag", "tagnumber", "tagno", "fixtag", "tagnum"}
-_NAME = {"fieldname", "name", "field", "parametername", "parameter"}
+_NAME = {"fieldname", "name", "field", "parametername", "parameter", "tagname"}
 _TYPE = {"datatype", "type", "format"}
 _REQ = {"reqd", "req", "required", "mandatory", "reqrd"}
-_VALUES = {"values", "validvalues", "value", "allowedvalues", "possiblevalues"}
+_VALUES = {"values", "validvalues", "value", "allowedvalues", "possiblevalues",
+           "supportedvalues", "supportedvalue"}  # fmt: skip
 _DESC = {"description", "comments", "comment", "notes", "meaning", "usage"}
+_Q = "['\"\u2018\u2019\u201c\u201d]?"  # a code may be quoted: '1' = VWAP, "Y" = Yes
 _ENUM = re.compile(
-    r"(?<![\w.])(?P<value>\d+|[A-Za-z0-9_.+-]{1,4})\s*(?P<sep>=|:)\s*(?P<text>[^;=:\n]+?)"
-    r"(?=\s+(?:\d+|[A-Za-z0-9_.+-]{1,4})\s*[=:]|[;,]|$)"
+    rf"(?<![\w.]){_Q}(?P<value>\d+|[A-Za-z0-9_.+-]{{1,4}}){_Q}\s*(?P<sep>=|:)\s*"
+    r"(?P<text>[^;=:\n]+?)"
+    r"(?=\s+['\"\u2018\u2019\u201c\u201d]?(?:\d+|[A-Za-z0-9_.+-]{1,4})['\"\u2018\u2019\u201c\u201d]?"
+    r"\s*[=:]|[;,]|$)"
 )
+_TIME = re.compile(
+    r"(?:\b\d{8}-)?\b\d{1,2}:\d{2}(?::\d{2}(?:\.\d+)?)?\b"
+)  # 09:25:00, 20260101-09:30:00
 _TAGCELL = re.compile(r"^(?P<lead>(?:FIX-?\s*|[^\w\s]+\s*)*)(?P<tag>\d+)$", re.I)
 _YES = {"y", "yes", "required", "mandatory", "true", "r"}
 _NO = {"n", "no", "optional", "false", "o"}
@@ -162,15 +169,17 @@ def _enums(cells: list[str], page: Page, source_id: str, locator: str) -> list[E
     for cell in cells:
         if "YYYY" in cell:
             continue  # a date or time format such as YYYYMMDD-HH:MM:SS, not a list of codes
-        for m in _ENUM.finditer(cell):
+        # Times and timestamps are not code lists: blank them out (same length, so offsets hold).
+        masked = _TIME.sub(lambda t: "\u2400" * len(t.group()), cell)
+        for m in _ENUM.finditer(masked):
             if m["value"].upper() in _FORMAT_PARTS:
                 continue
-            meaning = _trim_meaning(m["text"].strip(), m["value"])
+            meaning = _trim_meaning(cell[m.start("text") : m.end("text")].strip(), m["value"])
             if not meaning:
                 continue
             # The quote is the cell's own text from the value to the end of the cleaned meaning.
             start = m.start("text") - m.start()
-            raw = m.group(0)
+            raw = cell[m.start() : m.end()]
             trimmed = raw[:start] + meaning if raw[start:].startswith(meaning) else raw.strip()
             use = trimmed if fold(trimmed) in haystack else None
             if use is None and fold(raw.strip()) in haystack:
@@ -206,6 +215,7 @@ def is_heading(text: str) -> bool:
 
 
 _MSGTYPE = re.compile(r"(?:\b35\s*=\s*|MsgType\s*=\s*)(?P<t>[A-Za-z0-9]{1,3})\b")
+_PAREN_TYPE = re.compile(r"\(([A-Z0-9]{1,2})\)\s*$")  # a heading such as "New Order Single (D)"
 _TOL = 8  # characters of slack when matching a cell to a header column
 _PROSE_WORDS = 6  # a lone cell with more words than this at the left edge is prose, not a fragment
 
@@ -228,6 +238,12 @@ def _column_of(x: int, starts: list[int]) -> int | None:
     take ``_TOL``), so adjacent narrow columns do not swallow each other's cells."""
     near = [(abs(x - start), j) for j, start in enumerate(starts) if x >= start - _TOL]
     return min(near)[1] if near else None
+
+
+def _heading_msg_type(heading: str) -> str | None:
+    """A message type named by a heading: ``35=D``, ``MsgType = D`` or a trailing ``(D)``."""
+    m = _MSGTYPE.search(heading) or _PAREN_TYPE.search(heading)
+    return (m["t"] if "t" in m.groupdict() else m[1]) if m else None
 
 
 def _join_name(parts: list[str], page_text: str) -> tuple[str, str]:
@@ -256,6 +272,9 @@ def _scan_page(page: Page, state: dict[str, Any], report: TableReport, rows: lis
     table_no = 0
     in_table = False
     current: _Row | None = None
+    if page.locator:  # an HTML page is one h1/h2 section: its heading is the section
+        state.update(header=None, section=page.locator, msg_type=None)
+        state["msg_type"] = _heading_msg_type(page.locator)
     lines = page.layout_text.splitlines()
     for number, line in enumerate(lines):
         cells = _cells(line)
@@ -272,10 +291,7 @@ def _scan_page(page: Page, state: dict[str, Any], report: TableReport, rows: lis
             continue
         heading = " ".join(texts) if len(cells) == 2 and _NUMBERING.match(texts[0]) else texts[0]
         if len(cells) <= 2 and is_heading(heading) and cells[0][0] <= _TOL:
-            state.update(header=None, section=heading, msg_type=None)
-            m = _MSGTYPE.search(heading)
-            if m:
-                state["msg_type"] = m["t"]
+            state.update(header=None, section=heading, msg_type=_heading_msg_type(heading))
             in_table, current = False, None
             continue
         if state.get("header") is None:
@@ -417,7 +433,8 @@ def extract_fields(pages: Sequence[Page], source_id: str) -> TableReport:
             if quote is None:
                 report.unquoted += 1
                 continue
-            locator = f"table {row.table} row {row.ordinal}"
+            # An HTML page is a section: its heading is the locator (D25, D26), so it verifies.
+            locator = page.locator or f"table {row.table} row {row.ordinal}"
             values_cells = [names[k] for k in ("values", "description") if names.get(k)]
             report.facts.append(
                 FieldFact(
