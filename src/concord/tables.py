@@ -38,6 +38,21 @@ _ENUM = re.compile(
     r"(?=\s+['\"\u2018\u2019\u201c\u201d]?(?:\d+|[A-Za-z0-9_.+-]{1,4})['\"\u2018\u2019\u201c\u201d]?"
     r"\s*[=:]|[;,]|$)"
 )
+_FOR = re.compile(
+    rf"(?<![\w.]){_Q}(?P<value>\d+|[A-Za-z0-9_.+-]{{1,4}}){_Q}\s+for\s+"
+    r"(?P<text>[A-Za-z][^;=:'\"\u2018\u2019\u201c\u201d\n]*?)"
+    r"(?=\s+['\"\u2018\u2019\u201c\u201d](?:\d+|[A-Za-z0-9_.+-]{1,4})['\"\u2018\u2019\u201c\u201d]"
+    r"\s+for\s|[;,]|$)"
+)
+_QUOTED = "['\"\u2018\u201c]"
+_QUOTED_END = "['\"\u2019\u201d]"
+_BARE = re.compile(rf"{_QUOTED}(?P<value>[A-Za-z0-9_.+-]{{1,20}}){_QUOTED_END}")
+_RANGE = re.compile(
+    r"(?:valid\s+values\s+)?(?:between|from)\s+(?P<lo>-?\d+(?:\.\d+)?)\s+(?:and|to)\s+"
+    r"(?P<hi>-?\d+(?:\.\d+)?)|(?:valid\s+values\s*[:=]?\s*)(?P<lo2>-?\d+(?:\.\d+)?)\s*-\s*"
+    r"(?P<hi2>-?\d+(?:\.\d+)?)",
+    re.I,
+)
 _TIME = re.compile(
     r"(?:\b\d{8}-)?\b\d{1,2}:\d{2}(?::\d{2}(?:\.\d+)?)?\b"
 )  # 09:25:00, 20260101-09:30:00
@@ -91,6 +106,9 @@ class FieldFact:
     citation: Citation
     section: str | None = None  # the nearest heading above the row, e.g. "7.1 New Order - Single"
     msg_type: str | None = None  # from "MsgType = D" or "[35=D]" in the section
+    min_value: str | None = None  # "Valid values between 1 and 100" (item 36)
+    max_value: str | None = None
+    range_citation: Citation | None = None
 
 
 @dataclass
@@ -193,7 +211,57 @@ def _enums(cells: list[str], page: Page, source_id: str, locator: str) -> list[E
                     Citation(source_id=source_id, page=page.number, quote=use, locator=locator),
                 )
             )
+        if not any(_ENUM.finditer(masked)):
+            out += _for_and_bare(cell, masked, haystack, page, source_id, locator)
     return out
+
+
+def _for_and_bare(
+    cell: str, masked: str, haystack: str, page: Page, source_id: str, locator: str
+) -> list[EnumFact]:
+    """``'1' for Market '2' for Limit``, and bare quoted lists (meaning = code)."""
+    found: list[EnumFact] = []
+
+    def cite(quote: str) -> Citation | None:
+        quote = quote.strip()
+        if not quote or fold(quote) not in haystack:
+            return None
+        return Citation(source_id=source_id, page=page.number, quote=quote, locator=locator)
+
+    for m in _FOR.finditer(masked):
+        if m["value"].upper() in _FORMAT_PARTS:
+            continue
+        meaning = _trim_meaning(cell[m.start("text") : m.end("text")].strip(), m["value"])
+        cit = cite(cell[m.start() : m.start("text")] + meaning)
+        if meaning and cit:
+            found.append(EnumFact(m["value"], meaning, cit))
+    if found:
+        return found
+    for m in _BARE.finditer(masked):
+        value = m["value"]
+        if value.upper() in _FORMAT_PARTS or "\u2400" in value:
+            continue
+        cit = cite(cell[m.start() : m.end()])
+        if cit:
+            found.append(EnumFact(value, value, cit))
+    return found
+
+
+def _range(
+    cells: list[str], page: Page, source_id: str, locator: str
+) -> tuple[str, str, Citation] | None:
+    """(min, max, citation) from "Valid values between 1 and 100", or None."""
+    haystack = fold(page.text)
+    for cell in cells:
+        m = _RANGE.search(cell)
+        if m is None:
+            continue
+        lo, hi = m["lo"] or m["lo2"], m["hi"] or m["hi2"]
+        quote = m.group().strip()
+        if fold(quote) in haystack:
+            cit = Citation(source_id=source_id, page=page.number, quote=quote, locator=locator)
+            return lo, hi, cit
+    return None
 
 
 _FORMAT_PARTS = {"HH", "MM", "SS", "SSS", "DD", "YY", "YYYY"}
@@ -436,22 +504,19 @@ def extract_fields(pages: Sequence[Page], source_id: str) -> TableReport:
             # An HTML page is a section: its heading is the locator (D25, D26), so it verifies.
             locator = page.locator or f"table {row.table} row {row.ordinal}"
             values_cells = [names[k] for k in ("values", "description") if names.get(k)]
+            where = f"tag {tag} {locator} p.{page.number}"
+            enums = _enums([names["values"]] if names.get("values") else values_cells,
+                           page, source_id, locator)  # fmt: skip
+            if not enums and names.get("values") and names.get("description"):
+                enums = _enums([names["description"]], page, source_id, locator)
+            bounds = _range(values_cells, page, source_id, locator)
             report.facts.append(
                 FieldFact(
                     tag=tag,
                     name=_clean_name(name),
                     type=names.get("type"),
                     required=_required(names.get("required")),
-                    values=_dedupe_values(
-                        _enums(
-                            [names["values"]] if names.get("values") else values_cells,
-                            page,
-                            source_id,
-                            locator,
-                        ),
-                        report.warnings,
-                        f"tag {tag} {locator} p.{page.number}",
-                    ),
+                    values=_dedupe_values(enums, report.warnings, where),
                     description=names.get("description"),
                     group_tag=parent if is_member else None,
                     citation=Citation(
@@ -459,6 +524,9 @@ def extract_fields(pages: Sequence[Page], source_id: str) -> TableReport:
                     ),
                     section=row.section,
                     msg_type=row.msg_type,
+                    min_value=bounds[0] if bounds else None,
+                    max_value=bounds[1] if bounds else None,
+                    range_citation=bounds[2] if bounds else None,
                 )
             )
     return report
@@ -546,6 +614,8 @@ def fields_json(report: TableReport, findings: Sequence[AuditFinding]) -> str:
         "sections": list(sections.values()),
         "facts": [
             {**asdict(f), "citation": f.citation.model_dump(exclude_none=True),
+             "range_citation": f.range_citation.model_dump(exclude_none=True)
+             if f.range_citation else None,
              "values": [{"value": e.value, "meaning": e.meaning,
                          "citation": e.citation.model_dump(exclude_none=True)} for e in f.values]}
             for f in report.facts

@@ -6,13 +6,12 @@
 
 ## Last run
 
-**2026-12-08 (daily firing) — tables to an algo spec (backlog 32, D44).** Worker built
-`concord tables FILE --to spec --out DIR`, which turns a tabular algo document into an algo spec with no
-model call: the strategy codes in the identifier table become strategies and wire values, each section's
-rows become parameters, everything cited. On Saxo's public algo-tag page it produces 20 strategies and
-236 parameters, with 2 items for review. That is what live extraction was waiting for, and it needs no
-key. HTML table fixes came with it. The API key is still not visible here (Needs owner 8). No new
-dependency.
+**2026-12-09 (daily firing) — Saxo spec correctness, part 1 (backlog 36, D45).** Worker made the table
+reader understand `'1' for Market` lists, bare quoted lists and "Valid values between N and M" (each cited),
+let a strategy's own row override the General one, and changed the Orchestra writer to write a union code
+set plus per-strategy code sets instead of refusing. On Saxo's public page 138 of 236 parameters now carry
+values or a range and `orchestra.xml` is written. The API key is still not visible here (Needs owner 8).
+No new dependency.
 
 ## Needs owner
 

@@ -936,7 +936,7 @@ Every item must leave `uv run ruff check .`, `uv run ruff format --check .` and
     `orchestra.xml` where Orchestra allows it, `site/`, `review.json`, `source.json`, so `concord
     review DIR --serve` works). Local numbers on the Saxo page and the five PDFs are in D44. Tests:
     `tests/test_tables_spec.py`. No new dependency.
-36. `todo` **Saxo spec correctness, part 1: read every value pattern on the page, and write
+36. `done 2026-12-09` **Saxo spec correctness, part 1: read every value pattern on the page, and write
     Orchestra when strategies differ.** (Added 2026-12-09.) The PM probe of item 32's output on
     Saxo (`concord tables ... --to spec`) found:
     - **Values missing.** Every strategy's 848, 167, 40 and 59 have no enum values, but the page
@@ -972,6 +972,8 @@ Every item must leave `uv run ruff check .`, `uv run ruff format --check .` and
     - The local check on cached Saxo (not a test) writes `orchestra.xml`, and the DECISIONS entry
       records how many parameters gained values.
     - Output is byte-identical over two runs. No new dependency.
+    Done: see D45 (also: a section's own row now overrides the General row for the same tag).
+    Follow-up: bounds from other phrasings and values that sit in prose are still unread.
 37. `blocked: Needs owner 11 (D44 shared-parameter rule)` **Saxo spec correctness, part 2:
     a strategy's parameters come from its own section.** On the live page, TWAP's own table lists
     847 (= 1014), 849, 12103, 12104, 12106, 12107 and 12100. It does not list 848 or 111, yet D44

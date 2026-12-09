@@ -64,6 +64,12 @@ class _Field:
     datatype: str
     codes: list[tuple[str, str]] | None  # (wire value, display text) for an enum
     origin: str  # where this definition came from, for error messages
+    # strategy name -> that strategy's own codes (None: no enum there); filled by _collect.
+    per_strategy: dict[str, list[tuple[str, str]] | None] = field(default_factory=dict)
+
+    def differing(self) -> dict[str, list[tuple[str, str]] | None]:
+        """Strategies whose codes differ from the field's union code set (D45)."""
+        return {k: v for k, v in self.per_strategy.items() if v != self.codes}
 
 
 def _q(name: str) -> str:
@@ -102,18 +108,35 @@ def _collect(spec: AlgoSpec) -> tuple[dict[int, _Field], list[tuple[str, str]]]:
     fields: dict[int, _Field] = {}
     group: list[tuple[str, str]] = []
 
-    def register(new: _Field) -> None:
+    def register(new: _Field, strategy: str | None = None) -> None:
         old = fields.get(new.tag)
         if old is None:
             fields[new.tag] = new
+            if strategy is not None:
+                new.per_strategy[strategy] = new.codes
             return
-        if (old.name, old.datatype, old.codes) != (new.name, new.datatype, new.codes):
+        if (old.name, old.datatype) != (new.name, new.datatype) or (
+            strategy is None and old.codes != new.codes
+        ):
             raise OrchestraError(
                 f"tag {new.tag} is defined differently by {old.origin} "
                 f"({old.name}, {old.datatype}) and {new.origin} ({new.name}, {new.datatype}"
                 f"{'' if old.codes == new.codes else ', different enum values'}); "
                 "Orchestra needs one name and type per field, so these cannot share a tag"
             )
+        if strategy is None or old.codes == new.codes:
+            if strategy is not None:
+                old.per_strategy[strategy] = new.codes
+            return
+        # Same name and type, different codes: the field keeps the union, each strategy its own.
+        old.per_strategy[strategy] = new.codes
+        seen = {w for w, _ in old.codes or []}
+        merged = list(old.codes or [])
+        for pair in new.codes or []:
+            if pair[0] not in seen:
+                seen.add(pair[0])
+                merged.append(pair)
+        old.codes = merged or None
 
     register(
         _Field(
@@ -150,7 +173,7 @@ def _collect(spec: AlgoSpec) -> tuple[dict[int, _Field], list[tuple[str, str]]]:
                 group.append((strategy.name, param.name))
                 continue
             assert param.fix_tag is not None
-            register(_param_field(strategy, param))
+            register(_param_field(strategy, param), strategy.name)
     if group:
         names = list(dict.fromkeys(name for _, name in group))  # first-seen order
         origin = "the StrategyParameters group (957)"
@@ -250,6 +273,7 @@ def _message(
     strategy: Strategy,
     scenario: str,
     code_names_by_tag: dict[int, dict[str, str]],
+    scoped_tags: set[int] = frozenset(),  # type: ignore[assignment]
 ) -> list[str]:
     """One NewOrderSingle for one strategy; returns the messages of edits it cannot enforce.
 
@@ -274,6 +298,8 @@ def _message(
             in_group = True
             continue
         ref = etree.SubElement(structure, _q("fieldRef"), id=str(param.fix_tag))
+        if param.fix_tag in scoped_tags:
+            ref.set("scenario", scenario)
         refs[param.name] = ref
         if param.const_value is not None:
             ref.set("presence", "constant")
@@ -372,24 +398,39 @@ def write_orchestra(spec: AlgoSpec) -> OrchestraResult:
     for dt in base_types:
         etree.SubElement(datatypes, _q("datatype"), name=dt)
 
+    scenarios = _scenario_names(spec)
+
+    def write_code_set(parent, f, name, codes, scenario=None):
+        if len(codes) >= _CODES_PER_SET:
+            raise OrchestraError(f"{f.origin}: too many enum values ({len(codes)})")
+        attrs = {"scenario": scenario} if scenario else {}
+        cs = etree.SubElement(
+            parent, _q("codeSet"), id=str(f.tag), name=name, type=f.datatype, **attrs
+        )
+        for i, ((wire, _), cname) in enumerate(zip(codes, _code_names(codes), strict=True), 1):
+            # Code ids are tag * 1000 + position: stable, unique per code set.
+            etree.SubElement(
+                cs, _q("code"), id=str(f.tag * _CODES_PER_SET + i), name=cname, value=wire
+            )
+
+    # Where strategies differ on one tag's codes, each gets a scenario-specific code set and
+    # field beside the union one (D45): scenario -> tag -> (code set name or None, codes).
+    scoped: dict[str, dict[int, tuple[str | None, list[tuple[str, str]] | None]]] = {}
+    for f in by_tag:
+        for strat, codes in f.differing().items():
+            sc = scenarios[strat]
+            name = f"{code_set_names.get(f.tag, f.name + 'CodeSet')}_{sc}" if codes else None
+            scoped.setdefault(sc, {})[f.tag] = (name, codes)
+
     code_sets = etree.SubElement(root, _q("codeSets"))
     for f in by_tag:
         if f.codes is None:
             continue
-        if len(f.codes) >= _CODES_PER_SET:
-            raise OrchestraError(f"{f.origin}: too many enum values ({len(f.codes)})")
-        cs = etree.SubElement(
-            code_sets,
-            _q("codeSet"),
-            id=str(f.tag),
-            name=code_set_names[f.tag],
-            type=f.datatype,
-        )
-        for i, ((wire, _), name) in enumerate(zip(f.codes, _code_names(f.codes), strict=True), 1):
-            # Code ids are tag * 1000 + position: stable, unique per code set.
-            etree.SubElement(
-                cs, _q("code"), id=str(f.tag * _CODES_PER_SET + i), name=name, value=wire
-            )
+        write_code_set(code_sets, f, code_set_names[f.tag], f.codes)
+        for strat, codes in f.differing().items():
+            sc = scenarios[strat]
+            if codes:
+                write_code_set(code_sets, f, scoped[sc][f.tag][0], codes, sc)
 
     fields_el = etree.SubElement(root, _q("fields"))
     for f in by_tag:
@@ -404,6 +445,16 @@ def write_orchestra(spec: AlgoSpec) -> OrchestraResult:
             ann = etree.SubElement(etree.SubElement(el, _q("annotation")), _q("documentation"))
             ann.set("purpose", "ELABORATION")
             ann.text = "Standard FIX field (tag below 5000); name and type as given by the source."
+        for strat in f.differing():
+            sc = scenarios[strat]
+            etree.SubElement(
+                fields_el,
+                _q("field"),
+                id=str(f.tag),
+                name=f.name,
+                type=scoped[sc][f.tag][0] or f.datatype,
+                scenario=sc,
+            )
 
     if group:
         groups = etree.SubElement(root, _q("groups"))
@@ -418,10 +469,16 @@ def write_orchestra(spec: AlgoSpec) -> OrchestraResult:
         if f.codes is not None
     }
     messages = etree.SubElement(root, _q("messages"))
-    scenarios = _scenario_names(spec)
     unenforced: list[tuple[str, str]] = []
     for strategy in spec.strategies:
-        skipped = _message(messages, spec, strategy, scenarios[strategy.name], code_names_by_tag)
+        sc = scenarios[strategy.name]
+        names_here = dict(code_names_by_tag)
+        for tag, (_, codes) in scoped.get(sc, {}).items():
+            if codes:
+                names_here[tag] = dict(zip((w for w, _ in codes), _code_names(codes), strict=True))
+            else:
+                names_here.pop(tag, None)
+        skipped = _message(messages, spec, strategy, sc, names_here, set(scoped.get(sc, {})))
         unenforced += [(strategy.name, text) for text in skipped]
     if not spec.strategies:  # the schema needs at least one message
         base = etree.SubElement(

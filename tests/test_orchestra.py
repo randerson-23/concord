@@ -108,7 +108,7 @@ def test_same_tag_with_different_names_is_an_error() -> None:
         write_orchestra(spec)
 
 
-def test_same_tag_with_different_enum_values_is_an_error() -> None:
+def test_same_tag_with_different_enum_values_gets_a_union_and_scenario_code_sets() -> None:
     def p(vals):
         return Parameter(
             name="Mode",
@@ -117,9 +117,18 @@ def test_same_tag_with_different_enum_values_is_an_error() -> None:
             enum_values=[EnumValue(wire_value=v) for v in vals],
         )
 
-    with pytest.raises(OrchestraError, match="different enum values"):
-        write_orchestra(_two(p("AB"), p("AC")))
-    write_orchestra(_two(p("AB"), p("AB")))  # identical definitions are fine
+    text = write_orchestra(_two(p("AB"), p("AC"))).xml.decode()  # D45: union + per scenario
+    assert text.count('name="ModeCodeSet"') == 1 and "ModeCodeSet_" in text
+    assert 'value="B"' in text and 'value="C"' in text
+    same = write_orchestra(_two(p("AB"), p("AB"))).xml.decode()  # identical: no scenario sets
+    assert "ModeCodeSet_" not in same
+
+
+def test_same_tag_with_different_names_or_types_is_an_error() -> None:
+    a = Parameter(name="Mode", type=ParamType.CHAR, fix_tag=7001)
+    b = Parameter(name="Mode", type=ParamType.INT, fix_tag=7001)
+    with pytest.raises(OrchestraError, match="7001"):
+        write_orchestra(_two(a, b))
 
 
 def test_same_name_on_two_tags_is_an_error() -> None:

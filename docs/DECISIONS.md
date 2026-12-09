@@ -583,3 +583,21 @@ Local check (2026-12-08, not a test, fresh fetch of the public documents): Saxo
 2 review items (that code, and the Orchestra conflict on tag 775 BookingType). Coinbase Prime rows
 without a message type fell from 99 to 31 of 115. PDFs unchanged or better: 1,253 facts (was 1,238),
 unverifiable quotes 13 (the same), enum values 1,217. No new dependency.
+
+## D45 · 2026-12-09 · Value patterns, section-specific rows, and Orchestra scenario code sets
+
+Extends D17 and D44; reverses neither. **Values:** a cell's codes may also be written `'1' for Market`
+(any spacing, quotes optional) or as a bare quoted list `'LOW', 'MEDIUM', 'HIGH'` (the meaning is the
+code); each code carries its own verbatim quote, and times still never become codes. `Valid values between
+N and M` (also `from N to M`) becomes `min_value`/`max_value` on the parameter with its own citation. Codes
+are read from the values column, else from the description column. **Rows:** where a strategy's own
+section lists a tag the General table also lists, the section's row is used (it is the more specific one)
+unless it is a bare restatement with no values or range of its own. **Orchestra:** when strategies give one
+tag different codes, the field is written once with the union code set, and each strategy that differs
+gets a scenario-specific code set and field (`scenario=<strategy>`, name `<Field>CodeSet_<scenario>`) that
+its `fieldRef` points at; the item-28 reader resolves them. Bounds already sit on each `fieldRef`.
+`OrchestraError` (and the `orchestra_conflict` review item) now only fires when one tag has different
+names or base types. Local check (2026-12-09, not a test): cached Saxo gives 20 strategies and 236
+parameters, 138 of them with enum values or a range (849 ParticipationRate 1-100 on VWAP, 2-70 on
+With_Volume; 40/59/167/848 now filled), `orchestra.xml` is written, and 1 review item remains (the code
+with no section). No new dependency.
