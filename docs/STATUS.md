@@ -6,13 +6,12 @@
 
 ## Last run
 
-**2026-12-08 (daily firing) — tables to an algo spec (backlog 32, D44).** Worker built
-`concord tables FILE --to spec --out DIR`, which turns a tabular algo document into an algo spec with no
-model call: the strategy codes in the identifier table become strategies and wire values, each section's
-rows become parameters, everything cited. On Saxo's public algo-tag page it produces 20 strategies and
-236 parameters, with 2 items for review. That is what live extraction was waiting for, and it needs no
-key. HTML table fixes came with it. The API key is still not visible here (Needs owner 8). No new
-dependency.
+**2026-12-09 (daily firing) — Saxo spec correctness, part 1 (backlog 36, D45).** Worker made the table
+reader understand `'1' for Market` lists, bare quoted lists and "Valid values between N and M" (each cited),
+let a strategy's own row override the General one, and changed the Orchestra writer to write a union code
+set plus per-strategy code sets instead of refusing. On Saxo's public page 138 of 236 parameters now carry
+values or a range and `orchestra.xml` is written. The API key is still not visible here (Needs owner 8).
+No new dependency.
 
 ## Needs owner
 
@@ -55,6 +54,12 @@ PR or edit this file.
    Reserved." *Recommended:* **Fetch**, meaning we keep fetching it on demand and never commit or
    ship it until a hosted product needs it, and decide then. *Blocks:* nothing today (backlog item 24
    fetches on demand).
+11. **Change rule D44 so a strategy only gets the parameters its own section lists? (PM 2026-12-09)**
+    In Concord's Saxo output, every strategy also gets the page's "General" tags (848 urgency, 111
+    MaxFloor), although TWAP's own table leaves them out, so the FIXatdl offers traders parameters
+    Saxo does not take for TWAP. D44 (written by the Worker from my backlog text) says General tags
+    go to every strategy. *Recommended one-word answer:* **Fix**: a strategy gets a General tag only
+    when its own section lists it. *Blocks:* backlog item 37.
 10. **Publish converted venue specs, or only sell the tool? (PM 2026-12-07)** Cboe's FIX spec terms
     forbid derivative works except for "internal business purposes"; NYSE's carry a copyright notice
     only (`docs/research/competitors.md`, 2026-12-07). *Recommended one-word answer:* **Tool**. Lead

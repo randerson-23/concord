@@ -245,6 +245,7 @@ class _Reader:
         self.code_sets: dict[str, _CodeSet] = {}
         self.fields: dict[int, _Field] = {}
         self.names: dict[str, int] = {}
+        self.scoped: dict[tuple[int, str], _Field] = {}
 
     # -- definitions
 
@@ -260,7 +261,11 @@ class _Reader:
                 except ValueError:
                     self.warnings.append(f"field[@name='{f.get('name')}']: tag is not a number")
                     continue
-                self.fields[tag] = _Field(tag, f.get("name", ""), f.get("type", "String"))
+                field_ = _Field(tag, f.get("name", ""), f.get("type", "String"))
+                if f.get("scenario"):  # a scenario-specific definition (D45)
+                    self.scoped[(tag, f.get("scenario", ""))] = field_
+                    continue
+                self.fields[tag] = field_
                 self.names[f.get("name", "")] = tag
         for tag_name in ("components", "groups"):
             for el in _kids(self.root, tag_name):
@@ -350,7 +355,7 @@ class _Reader:
         seen: set[int] = {int(ident.get("id", "0"))}
         for ref in refs[1:]:
             tag = int(ref.get("id", "0"))
-            f = self.fields.get(tag)
+            f = self.scoped.get((tag, ref.get("scenario", ""))) or self.fields.get(tag)
             if f is None or tag in seen:
                 why = "undefined field" if f is None else "duplicate fieldRef"
                 self.warnings.append(f"{where}/fieldRef[@id='{tag}']: {why} kept as warning")
@@ -411,7 +416,7 @@ class _Reader:
             param = next((p for p in strategy.parameters if p.name == field_), None)
             if param is None or param.fix_tag is None:
                 return None
-            f = self.fields.get(param.fix_tag)
+            f = self.scoped.get((param.fix_tag, strategy.name)) or self.fields.get(param.fix_tag)
             cs = self.code_sets.get(f.type) if f else None
             return next((c.value for c in (cs.codes if cs else []) if c.name == code), None)
 

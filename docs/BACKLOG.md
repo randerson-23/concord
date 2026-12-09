@@ -936,6 +936,51 @@ Every item must leave `uv run ruff check .`, `uv run ruff format --check .` and
     `orchestra.xml` where Orchestra allows it, `site/`, `review.json`, `source.json`, so `concord
     review DIR --serve` works). Local numbers on the Saxo page and the five PDFs are in D44. Tests:
     `tests/test_tables_spec.py`. No new dependency.
+36. `done 2026-12-09` **Saxo spec correctness, part 1: read every value pattern on the page, and write
+    Orchestra when strategies differ.** (Added 2026-12-09.) The PM probe of item 32's output on
+    Saxo (`concord tables ... --to spec`) found:
+    - **Values missing.** Every strategy's 848, 167, 40 and 59 have no enum values, but the page
+      lists them:
+      - `'1' for Market | '2' for Limit` (OrdType), `'0' for Day | '1' for GTC | '6' for GTD`
+        (TimeInForce) and `'CS'  for Stocks` (SecurityType) use the pattern `X for Meaning`;
+      - 848 is a bare quoted list, `'LOW', 'MEDIUM', 'HIGH'`.
+    - **Range missing.** 849 says "Valid values between 1 and 100. (Integer)". That should be
+      `min_value=1`, `max_value=100`, cited.
+    - **No Orchestra.** `orchestra.xml` is not written (`orchestra_conflict`) because 775
+      BookingType has codes {0,1} in 18 strategies and {0} in one. With the 40/59 values
+      above, almost every order tag will differ by strategy, so Orchestra output for real algo
+      specs depends on fixing this.
+    Do this:
+    - `tables.py` value parsing, each with its own quote:
+      - `'X' for Meaning`, with or without quotes and with any spacing;
+      - a bare quoted list (`'A', 'B', 'C'` and `"A" / "B"`), where the meaning is the code;
+      - `Valid values between N and M`, `N-M` and `from N to M` become min and max on the
+        parameter.
+      Keep D44's rule that times never yield codes.
+    - **Orchestra writer (D17/D18):** when strategies give one tag different codes or bounds, write
+      the field once with the union code set. Add a scenario-specific code set per strategy
+      (`fixr:codeSet name=... scenario=<strategy>`, Orchestra 1.0 allows one per scenario), and
+      point the strategy's `fieldRef` at its own scenario. Report `orchestra_conflict` only when
+      a tag's *name or base type* differs. Add a DECISIONS entry, extending D17 and D44 without
+      reversing them.
+    Acceptance:
+    - The item-32 synthetic Saxo-shaped fixture, extended with a `for` list, a bare quoted list,
+      a "between 1 and 100" row, and one tag with different codes in two strategies: values and
+      bounds come out cited and verified, and `orchestra.xml` is written with the union code set
+      and two scenario code sets. The item-28 reader loads it, and FIXatdl keeps each strategy's
+      own enum list.
+    - The local check on cached Saxo (not a test) writes `orchestra.xml`, and the DECISIONS entry
+      records how many parameters gained values.
+    - Output is byte-identical over two runs. No new dependency.
+    Done: see D45 (also: a section's own row now overrides the General row for the same tag).
+    Follow-up: bounds from other phrasings and values that sit in prose are still unread.
+37. `blocked: Needs owner 11 (D44 shared-parameter rule)` **Saxo spec correctness, part 2:
+    a strategy's parameters come from its own section.** On the live page, TWAP's own table lists
+    847 (= 1014), 849, 12103, 12104, 12106, 12107 and 12100. It does not list 848 or 111, yet D44
+    adds every General tag to every strategy, so TWAP's FIXatdl offers parameters Saxo does not
+    support for it. Proposed rule: General defines tags (name, type, description), and a strategy
+    gets a General tag only when its own section lists it, or when it has no section (After-Market
+    Limit keeps today's behaviour, flagged for review).
 18b. `blocked: needs the API key (STATUS 8)` Change-watch, part 2: on `changed`, re-extract (needs key, 26b) and run `concord diff`
     old vs new spec, then put the D9 breaking/non-breaking report in the alert.
 18. `blocked: hosting decision, after STATUS 2` Hosted spec portal with change-watch alerts (needs hosting decision; after STATUS 2).

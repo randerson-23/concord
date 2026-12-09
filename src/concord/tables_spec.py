@@ -87,7 +87,9 @@ def _parameter(f: FieldFact, taken: set[str]) -> Parameter:
         fix_tag=f.tag,
         required=bool(f.required),
         enum_values=enums,
-        citations=[f.citation],
+        min_value=f.min_value,
+        max_value=f.max_value,
+        citations=[f.citation] + ([f.range_citation] if f.range_citation else []),
     )
 
 
@@ -165,12 +167,23 @@ def build_algo_spec(
         heading = by_code.get(code.value)
         own = sections[heading] if heading else []
         taken: set[str] = set()
-        have: set[int] = set()
+        facts_by_tag: dict[int, FieldFact] = {}
+        for f in general:
+            facts_by_tag.setdefault(f.tag, f)  # a tag appears once per source: first row wins
+        own_seen: set[int] = set()
+        for f in own:
+            if f.tag in own_seen:
+                continue
+            own_seen.add(f.tag)
+            base = facts_by_tag.get(f.tag)
+            # The strategy's own row is the more specific one (D45); a bare restatement of a
+            # tag the shared table gives values or a range for does not displace it.
+            bare = not f.values and f.min_value is None
+            if base is None or not (bare and (base.values or base.min_value is not None)):
+                facts_by_tag[f.tag] = f
         params: list[Parameter] = []
-        for f in [*general, *own]:
-            if f.tag not in have:  # a tag appears once per strategy; the first row wins
-                have.add(f.tag)
-                params.append(_parameter(f, taken))
+        for f in facts_by_tag.values():
+            params.append(_parameter(f, taken))
         spec.strategies.append(
             Strategy(
                 name=name,

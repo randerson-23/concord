@@ -146,3 +146,114 @@ def test_a_trailing_message_type_in_a_heading_is_read() -> None:
     assert _heading_msg_type("Execution Report (8)") == "8"
     assert _heading_msg_type("7.1 New Order [35=D]") == "D"
     assert _heading_msg_type("Market On Close (MOC)") is None and _heading_msg_type("RFQ") is None
+
+
+PAGE2 = """<html><body>
+<h1>Algo order FIX tags</h1>
+<h2>General</h2>
+<table>
+<tr><th>Tag No.</th><th>Tag Name</th><th>Supported values</th></tr>
+<tr><td>847</td><td>TargetStrategy</td><td>'1' = VWAP '1001' = TWAP</td></tr>
+<tr><td>59</td><td>TimeInForce</td><td>'0' for Day '1' for GTC '6' for GTD</td></tr>
+<tr><td>5020</td><td>Urgency</td><td>'LOW', 'MEDIUM', 'HIGH'</td></tr>
+</table>
+<h2>VWAP</h2>
+<table>
+<tr><th>Tag No.</th><th>Tag Name</th><th>Required</th><th>Description</th></tr>
+<tr><td>40</td><td>OrdType</td><td>Y</td><td>'1' for Market '2' for Limit</td></tr>
+<tr><td>5010</td><td>ParticipationRate</td><td>N</td>
+<td>Maximum percentage. Valid values between 1 and 100. (Integer)</td></tr>
+</table>
+<h2>TWAP</h2>
+<table>
+<tr><th>Tag No.</th><th>Tag Name</th><th>Required</th><th>Description</th></tr>
+<tr><td>40</td><td>OrdType</td><td>Y</td><td>'2' for Limit</td></tr>
+<tr><td>5010</td><td>ParticipationRate</td><td>N</td>
+<td>Maximum percentage. Valid values between 2 and 70. (Integer)</td></tr>
+<tr><td>5011</td><td>StartTime</td><td>N</td><td>Format 09:25:00 or 16:00:00</td></tr>
+</table>
+</body></html>"""
+
+
+@pytest.fixture
+def page2(tmp_path: Path) -> Path:
+    p = tmp_path / "venue2.html"
+    p.write_text(PAGE2)
+    return p
+
+
+def test_for_lists_bare_quoted_lists_and_ranges_are_read_with_citations(page2: Path) -> None:
+    pages = read_html(page2)
+    spec, review = build_algo_spec(extract_fields(pages, ID).facts, ID, kind="html")
+    assert review == []
+    vwap, twap = spec.strategy("VWAP"), spec.strategy("TWAP")
+    tif = vwap.parameter("TimeInForce")
+    assert [(e.wire_value, e.label) for e in tif.enum_values] == [
+        ("0", "Day"),
+        ("1", "GTC"),
+        ("6", "GTD"),
+    ]
+    assert [e.wire_value for e in vwap.parameter("Urgency").enum_values] == [
+        "LOW",
+        "MEDIUM",
+        "HIGH",
+    ]
+    assert [e.wire_value for e in vwap.parameter("OrdType").enum_values] == ["1", "2"]
+    assert [e.wire_value for e in twap.parameter("OrdType").enum_values] == ["2"]
+    rate = vwap.parameter("ParticipationRate")
+    assert (rate.min_value, rate.max_value) == ("1", "100")
+    rate = twap.parameter("ParticipationRate")
+    assert (rate.min_value, rate.max_value) == ("2", "70")
+    assert twap.parameter("StartTime").enum_values == []  # times are never codes
+    assert all(e.citations for p in vwap.parameters for e in p.enum_values)
+    assert any("Valid values between 1 and 100" in c.quote for c in rate_cites(vwap))
+    report = verify_spec(spec, {ID: pages})
+    assert report.ok, report.to_text()
+
+
+def rate_cites(strategy):
+    return strategy.parameter("ParticipationRate").citations
+
+
+def test_orchestra_is_written_with_scenario_code_sets_when_strategies_differ(
+    page2: Path, tmp_path: Path
+) -> None:
+    from concord.orchestra_read import read_orchestra
+
+    out = tmp_path / "out"
+    args = ["tables", str(page2), "--source-id", ID, "--to", "spec", "--out", str(out)]
+    assert main(args) == 0
+    xml = (out / "orchestra.xml").read_bytes()
+    text = xml.decode()
+    assert "orchestra_conflict" not in (out / "review.json").read_text()
+    # one union code set for OrdType (tag 40) and one scenario set per strategy that differs
+    assert text.count('name="OrdTypeCodeSet"') == 1
+    assert 'name="OrdTypeCodeSet_TWAP"' in text and 'scenario="TWAP"' in text
+    read = read_orchestra(xml).spec
+    by_name = {s.name: s for s in read.strategies}
+    assert [e.wire_value for e in by_name["VWAP"].parameter("OrdType").enum_values] == ["1", "2"]
+    assert [e.wire_value for e in by_name["TWAP"].parameter("OrdType").enum_values] == ["2"]
+    rate = by_name["TWAP"].parameter("ParticipationRate")
+    assert (rate.min_value, rate.max_value) == ("2", "70")
+    # FIXatdl keeps each strategy's own enumeration
+    atdl = read_fixatdl_file(out / "strategies.xml").spec
+    assert [e.wire_value for e in atdl.strategy("TWAP").parameter("OrdType").enum_values] == ["2"]
+    snap = xml
+    main(args)
+    assert (out / "orchestra.xml").read_bytes() == snap
+
+
+def test_a_name_clash_on_one_tag_still_stops_orchestra(tmp_path: Path) -> None:
+    from concord.ir import AlgoSpec, Parameter, ParamType, Strategy
+    from concord.orchestra import OrchestraError, write_orchestra
+
+    def strat(name: str, pname: str) -> Strategy:
+        return Strategy(
+            name=name,
+            wire_value=name,
+            parameters=[Parameter(name=pname, type=ParamType.INT, fix_tag=5001)],
+        )
+
+    spec = AlgoSpec(strategy_identifier_tag=847, strategies=[strat("A", "X"), strat("B", "Y")])
+    with pytest.raises(OrchestraError, match="5001"):
+        write_orchestra(spec)
