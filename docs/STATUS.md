@@ -55,6 +55,12 @@ PR or edit this file.
    Reserved." *Recommended:* **Fetch**, meaning we keep fetching it on demand and never commit or
    ship it until a hosted product needs it, and decide then. *Blocks:* nothing today (backlog item 24
    fetches on demand).
+11. **Change rule D44 so a strategy only gets the parameters its own section lists? (PM 2026-12-09)**
+    In Concord's Saxo output, every strategy also gets the page's "General" tags (848 urgency, 111
+    MaxFloor), although TWAP's own table leaves them out, so the FIXatdl offers traders parameters
+    Saxo does not take for TWAP. D44 (written by the Worker from my backlog text) says General tags
+    go to every strategy. *Recommended one-word answer:* **Fix**: a strategy gets a General tag only
+    when its own section lists it. *Blocks:* backlog item 37.
 10. **Publish converted venue specs, or only sell the tool? (PM 2026-12-07)** Cboe's FIX spec terms
     forbid derivative works except for "internal business purposes"; NYSE's carry a copyright notice
     only (`docs/research/competitors.md`, 2026-12-07). *Recommended one-word answer:* **Tool**. Lead
