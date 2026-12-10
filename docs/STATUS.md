@@ -33,7 +33,10 @@ PR or edit this file.
 4. ~~Add `ANTHROPIC_API_KEY`.~~ *Resolved 2026-11-17:* the owner said **Go** and added it as an
    environment variable on Default (confirmed by name; sessions never see the value). The first live
    run is backlog item 26, capped at 150k input tokens.
-8. **`ANTHROPIC_API_KEY` is not visible in the Worker session (2026-11-18).** The Default
+8. **`ANTHROPIC_API_KEY` is not visible in the Worker session (2026-11-18).** *Update 2026-12-10:* the owner
+   said to go ahead; the PM created a fresh "Concord Worker" session and pointed a new 05:37 CT scheduled
+   task at it (the old task is paused, not deleted). Resolved once that session confirms the key, then
+   unblock 26b. The Default
    environment variable reaches a session only when it starts or resumes, and this long-lived Worker
    session predates it, so the first live extraction (backlog 26b) cannot run. *Recommended
    one-word answer:* **Restart**: resume or restart the "Concord Worker" session (a fresh container
