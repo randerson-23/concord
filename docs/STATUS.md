@@ -57,10 +57,5 @@ PR or edit this file.
 11. ~~Change rule D44 shared-parameter rule.~~ *Resolved 2026-12-10:* the owner said **Fix**; a
     strategy gets only the parameters its own section lists, and one with no section keeps the General
     tags plus a review item (D46). Unblocks backlog 37.
-10. **Publish converted venue specs, or only sell the tool? (PM 2026-12-07)** Cboe's FIX spec terms
-    forbid derivative works except for "internal business purposes"; NYSE's carry a copyright notice
-    only (`docs/research/competitors.md`, 2026-12-07). *Recommended one-word answer:* **Tool**. Lead
-    with the local converter and review screen that a customer runs on documents it is licensed for,
-    and publish a converted spec only where its terms allow (NYSE, Quod, CommanderFX today). The
-    alternative, **Library**, means asking venues for permission first. *Blocks:* the scope of item 18
-    (hosted portal); nothing the Worker does this week.
+10. ~~Publish converted venue specs, or only sell the tool?~~ *Resolved 2026-12-10:* the owner said
+    **Tool** (D47): lead with the local converter; publish a converted spec only where its terms allow.

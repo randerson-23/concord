@@ -612,3 +612,13 @@ owner's choice: a strategy code with **no section of its own** (Saxo's 1010 Afte
 today's behaviour. It gets the General tags, and its `code_without_section` review item says these were
 assumed and need confirming.
 
+## D47 · 2026-12-10 · Owner: lead with the tool; publish converted specs only where terms allow
+
+Owner's answer to Needs owner 10 (2026-12-10): **Tool**. Concord's product is the local converter, the
+review screen and the change reports that a customer runs on documents it is licensed for. Concord
+publishes a converted third-party spec (library, site, hosted portal) only when the publisher's terms
+allow it: today that means copyright notice only, as with NYSE, Quod and CommanderFX. A spec whose
+terms forbid derivative works (Cboe) is never published or hosted by us. Each publishable source keeps
+its terms recorded in `corpus/sources.yaml`. Item 18 (hosted portal) is scoped to those sources plus
+customer-private workspaces. Asking venues for permission is out of scope for now.
+
