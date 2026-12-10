@@ -974,13 +974,28 @@ Every item must leave `uv run ruff check .`, `uv run ruff format --check .` and
     - Output is byte-identical over two runs. No new dependency.
     Done: see D45 (also: a section's own row now overrides the General row for the same tag).
     Follow-up: bounds from other phrasings and values that sit in prose are still unread.
-37. `blocked: Needs owner 11 (D44 shared-parameter rule)` **Saxo spec correctness, part 2:
+37. `todo` **Saxo spec correctness, part 2 (D46, owner decision 2026-12-10):
     a strategy's parameters come from its own section.** On the live page, TWAP's own table lists
     847 (= 1014), 849, 12103, 12104, 12106, 12107 and 12100. It does not list 848 or 111, yet D44
     adds every General tag to every strategy, so TWAP's FIXatdl offers parameters Saxo does not
     support for it. Proposed rule: General defines tags (name, type, description), and a strategy
     gets a General tag only when its own section lists it, or when it has no section (After-Market
     Limit keeps today's behaviour, flagged for review).
+    Do this (D46):
+    - In `build_algo_spec`, General and pre-strategy rows build a definitions map by tag. A
+      matched section's rows become its parameters. A General definition fills in only a missing
+      name, type or description, and never adds a tag the section does not list.
+    - A code with no section keeps the General tags. Its `code_without_section` review item now
+      reads "General parameters assumed; confirm against the source".
+    - Update D44's wording only by pointing to D46. Do not delete D44.
+    Acceptance:
+    - The Saxo-shaped fixture: a strategy whose section omits a General tag does not have it;
+      a General description fills a section row that lacks one; the no-section code has the
+      General tags plus the review item.
+    - FIXatdl and Orchestra reflect the per-strategy lists.
+    - Local check on cached Saxo (not a test): record in D46 how many parameters TWAP and the
+      others have now, against 12 each before.
+    - Output is byte-identical over two runs. No new dependency.
 18b. `blocked: needs the API key (STATUS 8)` Change-watch, part 2: on `changed`, re-extract (needs key, 26b) and run `concord diff`
     old vs new spec, then put the D9 breaking/non-breaking report in the alert.
 18. `blocked: hosting decision, after STATUS 2` Hosted spec portal with change-watch alerts (needs hosting decision; after STATUS 2).

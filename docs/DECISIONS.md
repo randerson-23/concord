@@ -601,3 +601,14 @@ names or base types. Local check (2026-12-09, not a test): cached Saxo gives 20 
 parameters, 138 of them with enum values or a range (849 ParticipationRate 1-100 on VWAP, 2-70 on
 With_Volume; 40/59/167/848 now filled), `orchestra.xml` is written, and 1 review item remains (the code
 with no section). No new dependency.
+
+## D46 · 2026-12-10 · Owner: a strategy gets only the parameters its own section lists
+
+Owner's answer to Needs owner 11 (2026-12-10): **Fix**. This amends D44's sharing rule. In a tabular
+algo document, the General (or pre-strategy) tables *define* tags: their name, type and description. A
+strategy gets a tag only when its own section lists it; the strategy's own row wins on required, codes
+and bounds, and the General row fills in only a missing name, type or description. Exception, also the
+owner's choice: a strategy code with **no section of its own** (Saxo's 1010 After-Market Limit) keeps
+today's behaviour. It gets the General tags, and its `code_without_section` review item says these were
+assumed and need confirming.
+
