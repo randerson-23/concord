@@ -139,15 +139,27 @@ Every item must leave `uv run ruff check .`, `uv run ruff format --check .` and
     tokens on stderr and in `<out>.usage.json`; `--record DIR` for raw responses. Tests (replay, no
     key): usage capture, estimate fallback, `usage_from_response`, the cap stopping early (and
     before page 1), no cap, recording round trip, the CLI.
-26b. `blocked: ANTHROPIC_API_KEY is not visible in the Worker session (STATUS Needs owner 8)` **First
-    live extraction on one real spec** (second half of item 26, unchanged). The Worker session's
-    container predates the key, and a Default-environment variable only reaches a session that starts
-    or resumes. Run it on `nyse-pillar-to-algo-fix` (`concord corpus fetch nyse-pillar-to-algo-fix`
-    first, then `concord extract ... --record corpus/cache/<id>/run-<date>/responses --out
-    corpus/cache/<id>/run-<date>/spec.json`, then `concord lint`), never commit the outputs
-    (hard rule 2), and report pages, tokens, estimated cost (current price via the `claude-api`
-    skill), verified facts, the review list's top 3 reasons, the lint findings and where extraction
-    went wrong.
+26b. `todo` **First
+    live extraction on one real spec** (second half of item 26). Retargeted 2026-12-10 to
+    `saxotraderpro-algoguide`, a 12-page prose PDF and `use: ok`. Item 32 already built a
+    table-derived spec from Saxo's public tag page, so this run has a **ground truth to score
+    against**. NYSE Pillar to Algo, the old target, is a tabular RoE with customer-defined
+    strategy names, and items 29–31 cover it without a model.
+    Do this:
+    - `concord corpus fetch saxotraderpro-algoguide`, then `concord corpus plan` (stay under the
+      150k-input-token cap, item 26a).
+    - `concord extract corpus/cache/saxotraderpro-algoguide/doc.pdf --record
+      corpus/cache/saxotraderpro-algoguide/run-<date>/responses --out .../run-<date>/spec.json`,
+      then `concord lint`.
+    - `concord diff` the result against `concord tables corpus/cache/saxo-algo-order-fix-tags/doc.html
+      --to spec`: strategies matched by wire value, and parameter tags found, missed or extra.
+      The two Saxo documents may legitimately differ (the guide is for SaxoTraderPRO users), so
+      label disagreements, don't "fix" them.
+    - Never commit outputs (hard rule 2).
+    - Report pages, input and output tokens, estimated cost (current price via the `claude-api`
+      skill), verified-fact share, the review list's top 3 reasons, lint findings, and the
+      diff-against-tables summary (precision and recall on strategies and parameter tags). Put
+      the numbers in a DECISIONS entry and STATUS.
 25b. `done 2026-11-19` **HTML text layer for HTML sources.** `concord.html.read_html(path) ->
     list[Page]` turns an HTML spec into pages, one per `h1`/`h2` section, with the
     section heading as the page's `locator` (the `Citation.locator` field already
@@ -974,16 +986,53 @@ Every item must leave `uv run ruff check .`, `uv run ruff format --check .` and
     - Output is byte-identical over two runs. No new dependency.
     Done: see D45 (also: a section's own row now overrides the General row for the same tag).
     Follow-up: bounds from other phrasings and values that sit in prose are still unread.
-37. `blocked: Needs owner 11 (D44 shared-parameter rule)` **Saxo spec correctness, part 2:
+38. `done 2026-12-10` **Read the API key from `CONCORD_ANTHROPIC_API_KEY` too (small; do it first).** (Added
+    2026-12-10.) The fresh Worker session (created 2026-12-10) still does not see
+    `ANTHROPIC_API_KEY`, although the Default environment lists it. The likely cause is that cloud
+    sessions hold back that exact name, because Claude Code uses it for its own login. The owner
+    is adding the same key under `CONCORD_ANTHROPIC_API_KEY`.
+    Do this:
+    - In `extract.py` (around line 140), read `CONCORD_ANTHROPIC_API_KEY` first, then
+      `ANTHROPIC_API_KEY`. Pass the key explicitly to the `anthropic` client, so the SDK's own
+      env lookup is not relied on.
+    - The error names both variables. Never print, log or commit the value.
+    - Update the README or quickstart line on where the key goes, and the module docstring.
+    - Then check by name only (`test -n "$CONCORD_ANTHROPIC_API_KEY" && echo present`). If it is
+      present, mark 26b `todo` and say so in STATUS Needs owner 8. If it is missing, leave 26b
+      blocked and say the owner's variable has not reached the session yet.
+    Acceptance:
+    - Tests with monkeypatched env: the CONCORD_ name wins; the fallback works; with neither set,
+      the error names both; and the key never appears in exception text or logs.
+    - No new dependency.
+    Done: `extract.api_key_from_env` reads `CONCORD_ANTHROPIC_API_KEY`, then `ANTHROPIC_API_KEY`, and the
+    key is passed to the client explicitly; the error names both variables. README section added.
+    Tests in `tests/test_extract.py` (precedence, fallback, error text). The variable is present in
+    this session, so 26b is `todo`.
+37. `todo` **Saxo spec correctness, part 2 (D46, owner decision 2026-12-10):
     a strategy's parameters come from its own section.** On the live page, TWAP's own table lists
     847 (= 1014), 849, 12103, 12104, 12106, 12107 and 12100. It does not list 848 or 111, yet D44
     adds every General tag to every strategy, so TWAP's FIXatdl offers parameters Saxo does not
     support for it. Proposed rule: General defines tags (name, type, description), and a strategy
     gets a General tag only when its own section lists it, or when it has no section (After-Market
     Limit keeps today's behaviour, flagged for review).
+    Do this (D46):
+    - In `build_algo_spec`, General and pre-strategy rows build a definitions map by tag. A
+      matched section's rows become its parameters. A General definition fills in only a missing
+      name, type or description, and never adds a tag the section does not list.
+    - A code with no section keeps the General tags. Its `code_without_section` review item now
+      reads "General parameters assumed; confirm against the source".
+    - Update D44's wording only by pointing to D46. Do not delete D44.
+    Acceptance:
+    - The Saxo-shaped fixture: a strategy whose section omits a General tag does not have it;
+      a General description fills a section row that lacks one; the no-section code has the
+      General tags plus the review item.
+    - FIXatdl and Orchestra reflect the per-strategy lists.
+    - Local check on cached Saxo (not a test): record in D46 how many parameters TWAP and the
+      others have now, against 12 each before.
+    - Output is byte-identical over two runs. No new dependency.
 18b. `blocked: needs the API key (STATUS 8)` Change-watch, part 2: on `changed`, re-extract (needs key, 26b) and run `concord diff`
     old vs new spec, then put the D9 breaking/non-breaking report in the alert.
-18. `blocked: hosting decision, after STATUS 2` Hosted spec portal with change-watch alerts (needs hosting decision; after STATUS 2).
+18. `blocked: hosting decision, after STATUS 2` Hosted spec portal with change-watch alerts (scope per D47: only sources whose terms allow publishing, plus customer-private workspaces) (needs hosting decision; after STATUS 2).
 
 ## Owner items
 

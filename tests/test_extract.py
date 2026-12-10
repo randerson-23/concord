@@ -295,3 +295,48 @@ def test_cli_writes_usage_json_and_prints_totals(tmp_path: Path, capsys) -> None
     rec_out = tmp_path / "saved"
     assert main([*args, "--replay", str(rec), "--record", str(rec_out)]) == 0
     assert (rec_out / "page-1.usage.json").exists()
+
+
+def _fake_anthropic(monkeypatch, seen: list[str]) -> None:
+    import sys
+
+    class _Client:
+        def __init__(self, api_key: str) -> None:
+            seen.append(api_key)
+
+    monkeypatch.setitem(sys.modules, "anthropic", SimpleNamespace(Anthropic=_Client))
+
+
+def test_concord_key_name_wins_over_the_sdk_name(monkeypatch) -> None:
+    from concord.extract import AnthropicBackend
+
+    seen: list[str] = []
+    _fake_anthropic(monkeypatch, seen)
+    monkeypatch.setenv("CONCORD_ANTHROPIC_API_KEY", "key-concord")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "key-plain")
+    AnthropicBackend()
+    assert seen == ["key-concord"]
+
+
+def test_plain_key_name_is_the_fallback(monkeypatch) -> None:
+    from concord.extract import AnthropicBackend
+
+    seen: list[str] = []
+    _fake_anthropic(monkeypatch, seen)
+    monkeypatch.delenv("CONCORD_ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "key-plain")
+    AnthropicBackend()
+    assert seen == ["key-plain"]
+
+
+def test_missing_key_error_names_both_variables_and_no_value(monkeypatch) -> None:
+    import pytest
+
+    from concord.extract import AnthropicBackend
+
+    monkeypatch.delenv("CONCORD_ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "")
+    with pytest.raises(RuntimeError) as err:
+        AnthropicBackend()
+    text = str(err.value)
+    assert "CONCORD_ANTHROPIC_API_KEY" in text and "ANTHROPIC_API_KEY" in text

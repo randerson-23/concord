@@ -6,12 +6,10 @@
 
 ## Last run
 
-**2026-12-09 (daily firing) — Saxo spec correctness, part 1 (backlog 36, D45).** Worker made the table
-reader understand `'1' for Market` lists, bare quoted lists and "Valid values between N and M" (each cited),
-let a strategy's own row override the General one, and changed the Orchestra writer to write a union code
-set plus per-strategy code sets instead of refusing. On Saxo's public page 138 of 236 parameters now carry
-values or a range and `orchestra.xml` is written. The API key is still not visible here (Needs owner 8).
-No new dependency.
+**2026-12-10 (daily firing) — API key name (backlog 38).** Worker made live extraction read
+`CONCORD_ANTHROPIC_API_KEY` first, then `ANTHROPIC_API_KEY`, and passed it explicitly to the client.
+The key is now present in this session (checked by name only), so backlog 26b, the first live
+extraction, is unblocked. No new dependency.
 
 ## Needs owner
 
@@ -33,7 +31,16 @@ PR or edit this file.
 4. ~~Add `ANTHROPIC_API_KEY`.~~ *Resolved 2026-11-17:* the owner said **Go** and added it as an
    environment variable on Default (confirmed by name; sessions never see the value). The first live
    run is backlog item 26, capped at 150k input tokens.
-8. **`ANTHROPIC_API_KEY` is not visible in the Worker session (2026-11-18).** The Default
+8. ~~`ANTHROPIC_API_KEY` is not visible in the Worker session.~~ *Resolved 2026-12-10:* `CONCORD_ANTHROPIC_API_KEY` is present in the Worker session; 26b is `todo`. History: *Update 2026-12-10:* the owner
+   said to go ahead; the PM created a fresh "Concord Worker" session and pointed a new 05:37 CT scheduled
+   task at it (the old task is paused, not deleted). Resolved once that session confirms the key, then
+   unblock 26b.
+   *Update 2026-12-10 (later):* the fresh session reported the key **missing** too, probably because cloud
+   sessions hold back that exact name. The owner is adding it again as `CONCORD_ANTHROPIC_API_KEY`
+   (environment settings → Edit → environment variable); backlog 38 makes Concord read that name.
+   *Update 2026-12-10 (PM):* the newest "Concord Worker" session (created after the variable) reports
+   `CONCORD_ANTHROPIC_API_KEY` **present** (checked by name). The two stale sessions are archived; the old
+   scheduled tasks are paused. Once item 38 lands, 26b runs. This item closes then. The Default
    environment variable reaches a session only when it starts or resumes, and this long-lived Worker
    session predates it, so the first live extraction (backlog 26b) cannot run. *Recommended
    one-word answer:* **Restart**: resume or restart the "Concord Worker" session (a fresh container
@@ -54,16 +61,8 @@ PR or edit this file.
    Reserved." *Recommended:* **Fetch**, meaning we keep fetching it on demand and never commit or
    ship it until a hosted product needs it, and decide then. *Blocks:* nothing today (backlog item 24
    fetches on demand).
-11. **Change rule D44 so a strategy only gets the parameters its own section lists? (PM 2026-12-09)**
-    In Concord's Saxo output, every strategy also gets the page's "General" tags (848 urgency, 111
-    MaxFloor), although TWAP's own table leaves them out, so the FIXatdl offers traders parameters
-    Saxo does not take for TWAP. D44 (written by the Worker from my backlog text) says General tags
-    go to every strategy. *Recommended one-word answer:* **Fix**: a strategy gets a General tag only
-    when its own section lists it. *Blocks:* backlog item 37.
-10. **Publish converted venue specs, or only sell the tool? (PM 2026-12-07)** Cboe's FIX spec terms
-    forbid derivative works except for "internal business purposes"; NYSE's carry a copyright notice
-    only (`docs/research/competitors.md`, 2026-12-07). *Recommended one-word answer:* **Tool**. Lead
-    with the local converter and review screen that a customer runs on documents it is licensed for,
-    and publish a converted spec only where its terms allow (NYSE, Quod, CommanderFX today). The
-    alternative, **Library**, means asking venues for permission first. *Blocks:* the scope of item 18
-    (hosted portal); nothing the Worker does this week.
+11. ~~Change rule D44 shared-parameter rule.~~ *Resolved 2026-12-10:* the owner said **Fix**; a
+    strategy gets only the parameters its own section lists, and one with no section keeps the General
+    tags plus a review item (D46). Unblocks backlog 37.
+10. ~~Publish converted venue specs, or only sell the tool?~~ *Resolved 2026-12-10:* the owner said
+    **Tool** (D47): lead with the local converter; publish a converted spec only where its terms allow.
