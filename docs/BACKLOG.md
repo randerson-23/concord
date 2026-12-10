@@ -139,7 +139,7 @@ Every item must leave `uv run ruff check .`, `uv run ruff format --check .` and
     tokens on stderr and in `<out>.usage.json`; `--record DIR` for raw responses. Tests (replay, no
     key): usage capture, estimate fallback, `usage_from_response`, the cap stopping early (and
     before page 1), no cap, recording round trip, the CLI.
-26b. `blocked: until item 38 lands (the new Worker session sees CONCORD_ANTHROPIC_API_KEY, checked 2026-12-10)` **First
+26b. `todo` **First
     live extraction on one real spec** (second half of item 26). Retargeted 2026-12-10 to
     `saxotraderpro-algoguide`, a 12-page prose PDF and `use: ok`. Item 32 already built a
     table-derived spec from Saxo's public tag page, so this run has a **ground truth to score
@@ -986,7 +986,7 @@ Every item must leave `uv run ruff check .`, `uv run ruff format --check .` and
     - Output is byte-identical over two runs. No new dependency.
     Done: see D45 (also: a section's own row now overrides the General row for the same tag).
     Follow-up: bounds from other phrasings and values that sit in prose are still unread.
-38. `todo` **Read the API key from `CONCORD_ANTHROPIC_API_KEY` too (small; do it first).** (Added
+38. `done 2026-12-10` **Read the API key from `CONCORD_ANTHROPIC_API_KEY` too (small; do it first).** (Added
     2026-12-10.) The fresh Worker session (created 2026-12-10) still does not see
     `ANTHROPIC_API_KEY`, although the Default environment lists it. The likely cause is that cloud
     sessions hold back that exact name, because Claude Code uses it for its own login. The owner
@@ -1004,6 +1004,10 @@ Every item must leave `uv run ruff check .`, `uv run ruff format --check .` and
     - Tests with monkeypatched env: the CONCORD_ name wins; the fallback works; with neither set,
       the error names both; and the key never appears in exception text or logs.
     - No new dependency.
+    Done: `extract.api_key_from_env` reads `CONCORD_ANTHROPIC_API_KEY`, then `ANTHROPIC_API_KEY`, and the
+    key is passed to the client explicitly; the error names both variables. README section added.
+    Tests in `tests/test_extract.py` (precedence, fallback, error text). The variable is present in
+    this session, so 26b is `todo`.
 37. `todo` **Saxo spec correctness, part 2 (D46, owner decision 2026-12-10):
     a strategy's parameters come from its own section.** On the live page, TWAP's own table lists
     847 (= 1014), 849, 12103, 12104, 12106, 12107 and 12100. It does not list 848 or 111, yet D44

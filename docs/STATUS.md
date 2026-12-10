@@ -6,12 +6,10 @@
 
 ## Last run
 
-**2026-12-09 (daily firing) — Saxo spec correctness, part 1 (backlog 36, D45).** Worker made the table
-reader understand `'1' for Market` lists, bare quoted lists and "Valid values between N and M" (each cited),
-let a strategy's own row override the General one, and changed the Orchestra writer to write a union code
-set plus per-strategy code sets instead of refusing. On Saxo's public page 138 of 236 parameters now carry
-values or a range and `orchestra.xml` is written. The API key is still not visible here (Needs owner 8).
-No new dependency.
+**2026-12-10 (daily firing) — API key name (backlog 38).** Worker made live extraction read
+`CONCORD_ANTHROPIC_API_KEY` first, then `ANTHROPIC_API_KEY`, and passed it explicitly to the client.
+The key is now present in this session (checked by name only), so backlog 26b, the first live
+extraction, is unblocked. No new dependency.
 
 ## Needs owner
 
@@ -33,7 +31,7 @@ PR or edit this file.
 4. ~~Add `ANTHROPIC_API_KEY`.~~ *Resolved 2026-11-17:* the owner said **Go** and added it as an
    environment variable on Default (confirmed by name; sessions never see the value). The first live
    run is backlog item 26, capped at 150k input tokens.
-8. **`ANTHROPIC_API_KEY` is not visible in the Worker session (2026-11-18).** *Update 2026-12-10:* the owner
+8. ~~`ANTHROPIC_API_KEY` is not visible in the Worker session.~~ *Resolved 2026-12-10:* `CONCORD_ANTHROPIC_API_KEY` is present in the Worker session; 26b is `todo`. History: *Update 2026-12-10:* the owner
    said to go ahead; the PM created a fresh "Concord Worker" session and pointed a new 05:37 CT scheduled
    task at it (the old task is paused, not deleted). Resolved once that session confirms the key, then
    unblock 26b.

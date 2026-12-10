@@ -9,8 +9,8 @@ the spec.
 
 The backend is a small protocol, so tests run on recorded responses and need
 no API key. :class:`AnthropicBackend` is the live implementation; it imports
-the ``anthropic`` SDK lazily and reads ``ANTHROPIC_API_KEY`` from the
-environment.
+the ``anthropic`` SDK lazily and reads the key from ``CONCORD_ANTHROPIC_API_KEY``,
+falling back to ``ANTHROPIC_API_KEY`` (cloud sessions hold back the latter).
 """
 
 from __future__ import annotations
@@ -133,13 +133,27 @@ class ReplayBackend:
         return path.read_text() if path.exists() else '{"strategies": []}'
 
 
+API_KEY_VARS = ("CONCORD_ANTHROPIC_API_KEY", "ANTHROPIC_API_KEY")
+
+
+def api_key_from_env() -> str | None:
+    """Return the first non-empty key among ``API_KEY_VARS``; never log it."""
+    for name in API_KEY_VARS:
+        value = os.environ.get(name)
+        if value:
+            return value
+    return None
+
+
 class AnthropicBackend:
     """Live backend using the Anthropic Messages API with a forced tool call."""
 
     def __init__(self, model: str = DEFAULT_MODEL, max_tokens: int = 8192) -> None:
-        key = os.environ.get("ANTHROPIC_API_KEY")
+        key = api_key_from_env()
         if not key:
-            raise RuntimeError("ANTHROPIC_API_KEY is not set; expected it in the environment")
+            raise RuntimeError(
+                f"no API key found; set {' or '.join(API_KEY_VARS)} in the environment"
+            )
         try:
             import anthropic
         except ImportError as exc:  # pragma: no cover - depends on optional extra

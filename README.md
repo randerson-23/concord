@@ -44,6 +44,11 @@ CONCORD_FIXATDL_XSD_DIR=/path/to/xsds uv run pytest
 small website from a PDF you are licensed to use, entirely on your machine. See
 [`docs/quickstart-roe.md`](docs/quickstart-roe.md).
 
+## API key (live extraction only)
+
+Live extraction (`concord extract`, `concord corpus convert` without `--replay`) reads the key from
+`CONCORD_ANTHROPIC_API_KEY`, then `ANTHROPIC_API_KEY`. Everything else needs no key.
+
 ## MCP server (optional)
 
 `concord mcp` runs a read-only [MCP](https://modelcontextprotocol.io) server on stdio, so an
