@@ -139,7 +139,7 @@ Every item must leave `uv run ruff check .`, `uv run ruff format --check .` and
     tokens on stderr and in `<out>.usage.json`; `--record DIR` for raw responses. Tests (replay, no
     key): usage capture, estimate fallback, `usage_from_response`, the cap stopping early (and
     before page 1), no cap, recording round trip, the CLI.
-26b. `blocked: ANTHROPIC_API_KEY is not visible in the Worker session (STATUS Needs owner 8)` **First
+26b. `blocked: API key not visible in the Worker session (STATUS Needs owner 8; item 38 adds CONCORD_ANTHROPIC_API_KEY)` **First
     live extraction on one real spec** (second half of item 26, unchanged). The Worker session's
     container predates the key, and a Default-environment variable only reaches a session that starts
     or resumes. Run it on `nyse-pillar-to-algo-fix` (`concord corpus fetch nyse-pillar-to-algo-fix`
@@ -974,6 +974,24 @@ Every item must leave `uv run ruff check .`, `uv run ruff format --check .` and
     - Output is byte-identical over two runs. No new dependency.
     Done: see D45 (also: a section's own row now overrides the General row for the same tag).
     Follow-up: bounds from other phrasings and values that sit in prose are still unread.
+38. `todo` **Read the API key from `CONCORD_ANTHROPIC_API_KEY` too (small; do it first).** (Added
+    2026-12-10.) The fresh Worker session (created 2026-12-10) still does not see
+    `ANTHROPIC_API_KEY`, although the Default environment lists it. The likely cause is that cloud
+    sessions hold back that exact name, because Claude Code uses it for its own login. The owner
+    is adding the same key under `CONCORD_ANTHROPIC_API_KEY`.
+    Do this:
+    - In `extract.py` (around line 140), read `CONCORD_ANTHROPIC_API_KEY` first, then
+      `ANTHROPIC_API_KEY`. Pass the key explicitly to the `anthropic` client, so the SDK's own
+      env lookup is not relied on.
+    - The error names both variables. Never print, log or commit the value.
+    - Update the README or quickstart line on where the key goes, and the module docstring.
+    - Then check by name only (`test -n "$CONCORD_ANTHROPIC_API_KEY" && echo present`). If it is
+      present, mark 26b `todo` and say so in STATUS Needs owner 8. If it is missing, leave 26b
+      blocked and say the owner's variable has not reached the session yet.
+    Acceptance:
+    - Tests with monkeypatched env: the CONCORD_ name wins; the fallback works; with neither set,
+      the error names both; and the key never appears in exception text or logs.
+    - No new dependency.
 37. `todo` **Saxo spec correctness, part 2 (D46, owner decision 2026-12-10):
     a strategy's parameters come from its own section.** On the live page, TWAP's own table lists
     847 (= 1014), 849, 12103, 12104, 12106, 12107 and 12100. It does not list 848 or 111, yet D44

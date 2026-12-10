@@ -36,7 +36,10 @@ PR or edit this file.
 8. **`ANTHROPIC_API_KEY` is not visible in the Worker session (2026-11-18).** *Update 2026-12-10:* the owner
    said to go ahead; the PM created a fresh "Concord Worker" session and pointed a new 05:37 CT scheduled
    task at it (the old task is paused, not deleted). Resolved once that session confirms the key, then
-   unblock 26b. The Default
+   unblock 26b.
+   *Update 2026-12-10 (later):* the fresh session reported the key **missing** too, probably because cloud
+   sessions hold back that exact name. The owner is adding it again as `CONCORD_ANTHROPIC_API_KEY`
+   (environment settings → Edit → environment variable); backlog 38 makes Concord read that name. The Default
    environment variable reaches a session only when it starts or resumes, and this long-lived Worker
    session predates it, so the first live extraction (backlog 26b) cannot run. *Recommended
    one-word answer:* **Restart**: resume or restart the "Concord Worker" session (a fresh container
