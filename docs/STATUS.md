@@ -39,7 +39,10 @@ PR or edit this file.
    unblock 26b.
    *Update 2026-12-10 (later):* the fresh session reported the key **missing** too, probably because cloud
    sessions hold back that exact name. The owner is adding it again as `CONCORD_ANTHROPIC_API_KEY`
-   (environment settings → Edit → environment variable); backlog 38 makes Concord read that name. The Default
+   (environment settings → Edit → environment variable); backlog 38 makes Concord read that name.
+   *Update 2026-12-10 (PM):* the newest "Concord Worker" session (created after the variable) reports
+   `CONCORD_ANTHROPIC_API_KEY` **present** (checked by name). The two stale sessions are archived; the old
+   scheduled tasks are paused. Once item 38 lands, 26b runs. This item closes then. The Default
    environment variable reaches a session only when it starts or resumes, and this long-lived Worker
    session predates it, so the first live extraction (backlog 26b) cannot run. *Recommended
    one-word answer:* **Restart**: resume or restart the "Concord Worker" session (a fresh container

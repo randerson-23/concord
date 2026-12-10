@@ -139,15 +139,27 @@ Every item must leave `uv run ruff check .`, `uv run ruff format --check .` and
     tokens on stderr and in `<out>.usage.json`; `--record DIR` for raw responses. Tests (replay, no
     key): usage capture, estimate fallback, `usage_from_response`, the cap stopping early (and
     before page 1), no cap, recording round trip, the CLI.
-26b. `blocked: API key not visible in the Worker session (STATUS Needs owner 8; item 38 adds CONCORD_ANTHROPIC_API_KEY)` **First
-    live extraction on one real spec** (second half of item 26, unchanged). The Worker session's
-    container predates the key, and a Default-environment variable only reaches a session that starts
-    or resumes. Run it on `nyse-pillar-to-algo-fix` (`concord corpus fetch nyse-pillar-to-algo-fix`
-    first, then `concord extract ... --record corpus/cache/<id>/run-<date>/responses --out
-    corpus/cache/<id>/run-<date>/spec.json`, then `concord lint`), never commit the outputs
-    (hard rule 2), and report pages, tokens, estimated cost (current price via the `claude-api`
-    skill), verified facts, the review list's top 3 reasons, the lint findings and where extraction
-    went wrong.
+26b. `blocked: until item 38 lands (the new Worker session sees CONCORD_ANTHROPIC_API_KEY, checked 2026-12-10)` **First
+    live extraction on one real spec** (second half of item 26). Retargeted 2026-12-10 to
+    `saxotraderpro-algoguide`, a 12-page prose PDF and `use: ok`. Item 32 already built a
+    table-derived spec from Saxo's public tag page, so this run has a **ground truth to score
+    against**. NYSE Pillar to Algo, the old target, is a tabular RoE with customer-defined
+    strategy names, and items 29–31 cover it without a model.
+    Do this:
+    - `concord corpus fetch saxotraderpro-algoguide`, then `concord corpus plan` (stay under the
+      150k-input-token cap, item 26a).
+    - `concord extract corpus/cache/saxotraderpro-algoguide/doc.pdf --record
+      corpus/cache/saxotraderpro-algoguide/run-<date>/responses --out .../run-<date>/spec.json`,
+      then `concord lint`.
+    - `concord diff` the result against `concord tables corpus/cache/saxo-algo-order-fix-tags/doc.html
+      --to spec`: strategies matched by wire value, and parameter tags found, missed or extra.
+      The two Saxo documents may legitimately differ (the guide is for SaxoTraderPRO users), so
+      label disagreements, don't "fix" them.
+    - Never commit outputs (hard rule 2).
+    - Report pages, input and output tokens, estimated cost (current price via the `claude-api`
+      skill), verified-fact share, the review list's top 3 reasons, lint findings, and the
+      diff-against-tables summary (precision and recall on strategies and parameter tags). Put
+      the numbers in a DECISIONS entry and STATUS.
 25b. `done 2026-11-19` **HTML text layer for HTML sources.** `concord.html.read_html(path) ->
     list[Page]` turns an HTML spec into pages, one per `h1`/`h2` section, with the
     section heading as the page's `locator` (the `Citation.locator` field already
