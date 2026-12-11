@@ -74,10 +74,10 @@ def test_matched_strategies_parameters_and_review_items(page: Path) -> None:
     assert spec.strategy_identifier_tag == 847
     wires = {s.name: s.wire_value for s in spec.strategies}
     assert wires == {"VWAP": "1", "TWAP": "1001", "Market_On_Close": "1002", "Orphan_Code": "1004"}
-    shared = ["MinQty", "MaxFloor"]
-    assert [p.name for p in spec.strategy("VWAP").parameters] == [*shared, "StartTime", "Style"]
-    assert [p.name for p in spec.strategy("TWAP").parameters] == [*shared, "Slices"]
-    assert [p.name for p in spec.strategy("Market_On_Close").parameters] == [*shared, "CutOff"]
+    shared = ["MinQty", "MaxFloor"]  # General tags: only a code with no section gets them (D46)
+    assert [p.name for p in spec.strategy("VWAP").parameters] == ["StartTime", "Style"]
+    assert [p.name for p in spec.strategy("TWAP").parameters] == ["Slices"]
+    assert [p.name for p in spec.strategy("Market_On_Close").parameters] == ["CutOff"]
     assert [
         p.name for p in spec.strategy("Orphan_Code").parameters
     ] == shared  # no section of its own
@@ -87,8 +87,11 @@ def test_matched_strategies_parameters_and_review_items(page: Path) -> None:
         ("section_without_code", "Section[@heading='Dark Pool']"),
     }
     assert "Dark_Pool" not in wires  # an orphan section never becomes a strategy
-    types = {p.name: p.type.value for p in spec.strategy("VWAP").parameters}
-    assert types["MinQty"] == "Int" and types["MaxFloor"] == "Float" and types["Style"] == "String"
+    types = {p.name: p.type.value for p in spec.strategy("Orphan_Code").parameters}
+    assert types == {"MinQty": "Int", "MaxFloor": "Float"}
+    assert next(r for r in review if r.reason == "code_without_section").detail.endswith(
+        "General parameters assumed; confirm against the source"
+    )
     style = spec.strategy("VWAP").parameter("Style")
     assert [(e.wire_value, e.label) for e in style.enum_values] == [("Y", "Participation"),
                                                                    ("N", "Passive")]  # fmt: skip
@@ -187,17 +190,7 @@ def test_for_lists_bare_quoted_lists_and_ranges_are_read_with_citations(page2: P
     spec, review = build_algo_spec(extract_fields(pages, ID).facts, ID, kind="html")
     assert review == []
     vwap, twap = spec.strategy("VWAP"), spec.strategy("TWAP")
-    tif = vwap.parameter("TimeInForce")
-    assert [(e.wire_value, e.label) for e in tif.enum_values] == [
-        ("0", "Day"),
-        ("1", "GTC"),
-        ("6", "GTD"),
-    ]
-    assert [e.wire_value for e in vwap.parameter("Urgency").enum_values] == [
-        "LOW",
-        "MEDIUM",
-        "HIGH",
-    ]
+    assert not any(p.name in ("TimeInForce", "Urgency") for p in vwap.parameters)  # D46
     assert [e.wire_value for e in vwap.parameter("OrdType").enum_values] == ["1", "2"]
     assert [e.wire_value for e in twap.parameter("OrdType").enum_values] == ["2"]
     rate = vwap.parameter("ParticipationRate")
@@ -209,6 +202,48 @@ def test_for_lists_bare_quoted_lists_and_ranges_are_read_with_citations(page2: P
     assert any("Valid values between 1 and 100" in c.quote for c in rate_cites(vwap))
     report = verify_spec(spec, {ID: pages})
     assert report.ok, report.to_text()
+
+
+PAGE3 = """<html><body>
+<h2>General</h2>
+<table>
+<tr><th>Tag No.</th><th>Tag Name</th><th>Type</th><th>Description</th></tr>
+<tr><td>847</td><td>TargetStrategy</td><td>Int</td>
+<td>'1' = VWAP '1001' = TWAP '1002' = Dark</td></tr>
+<tr><td>848</td><td>MinQty</td><td>Integer</td><td>Smallest child order</td></tr>
+<tr><td>111</td><td>MaxFloor</td><td>Decimal</td><td>Display size</td></tr>
+</table>
+<h2>VWAP</h2>
+<table>
+<tr><th>Tag No.</th><th>Tag Name</th><th>Type</th></tr>
+<tr><td>848</td><td>MinQty</td><td>Integer</td></tr>
+<tr><td>5001</td><td>StartTime</td><td>String</td></tr>
+</table>
+<h2>TWAP</h2>
+<table>
+<tr><th>Tag No.</th><th>Tag Name</th><th>Description</th></tr>
+<tr><td>848</td><td>MinQty</td><td>Own words</td></tr>
+<tr><td>5003</td><td>Slices</td><td>Number of slices</td></tr>
+</table>
+</body></html>"""
+
+
+def test_a_strategy_gets_only_its_own_tags_and_general_fills_gaps(tmp_path: Path) -> None:
+    p = tmp_path / "v3.html"
+    p.write_text(PAGE3)
+    pages = read_html(p)
+    spec, review = build_algo_spec(extract_fields(pages, ID).facts, ID, kind="html")
+    vwap, twap, dark = spec.strategy("VWAP"), spec.strategy("TWAP"), spec.strategy("Dark")
+    assert [x.name for x in vwap.parameters] == ["MinQty", "StartTime"]
+    assert [x.name for x in twap.parameters] == ["MinQty", "Slices"]  # 111 is not in its section
+    assert all(x.name != "MaxFloor" for x in vwap.parameters + twap.parameters)
+    assert twap.parameter("MinQty").type.value == "Int"  # the General type fills the gap
+    assert vwap.parameter("MinQty").description == "Smallest child order"  # and its description
+    assert twap.parameter("MinQty").description == "Own words"  # the own row's text is kept
+    assert [x.name for x in dark.parameters] == ["MinQty", "MaxFloor"]  # no section: assumed
+    assert [r.reason for r in review] == ["code_without_section"]
+    assert "General parameters assumed" in review[0].detail
+    assert verify_spec(spec, {ID: pages}).ok
 
 
 def rate_cites(strategy):

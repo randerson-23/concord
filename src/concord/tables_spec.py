@@ -4,13 +4,15 @@ Some brokers publish their algo menu as tables: one table lists the strategy ide
 a user-defined ``*Strategy*`` tag) with its cited codes, then one section per strategy lists its
 tags. The cited codes are the only source of strategies and wire values: a section whose heading
 matches no code becomes a review item, never a strategy with an invented wire value. Every strategy
-and parameter carries the citation of the table row it came from. No model call.
+and parameter carries the citation of the table row it came from. A strategy gets only the tags its
+own section lists; General tables define them (D46). No model call.
 """
 
 from __future__ import annotations
 
 import re
 from collections.abc import Sequence
+from dataclasses import replace
 
 from concord.extract import ReviewItem
 from concord.ir import (
@@ -86,11 +88,34 @@ def _parameter(f: FieldFact, taken: set[str]) -> Parameter:
         type=_type(f),
         fix_tag=f.tag,
         required=bool(f.required),
+        description=f.description,
         enum_values=enums,
         min_value=f.min_value,
         max_value=f.max_value,
         citations=[f.citation] + ([f.range_citation] if f.range_citation else []),
     )
+
+
+def _with_definition(own: FieldFact, base: FieldFact | None) -> FieldFact:
+    """A strategy's own row, completed from the General definition of the same tag (D46).
+
+    The General row fills only a missing name, type or description. A bare restatement of a tag
+    the General table gives values or a range for keeps those (D45).
+    """
+    if base is None:
+        return own
+    changes: dict[str, object] = {}
+    for attr in ("name", "type", "description"):
+        if not getattr(own, attr) and getattr(base, attr):
+            changes[attr] = getattr(base, attr)
+    if not own.values and own.min_value is None and (base.values or base.min_value is not None):
+        changes.update(
+            values=base.values,
+            min_value=base.min_value,
+            max_value=base.max_value,
+            range_citation=base.range_citation,
+        )
+    return replace(own, **changes) if changes else own
 
 
 def build_algo_spec(
@@ -167,23 +192,17 @@ def build_algo_spec(
         heading = by_code.get(code.value)
         own = sections[heading] if heading else []
         taken: set[str] = set()
-        facts_by_tag: dict[int, FieldFact] = {}
+        defs: dict[int, FieldFact] = {}
         for f in general:
-            facts_by_tag.setdefault(f.tag, f)  # a tag appears once per source: first row wins
-        own_seen: set[int] = set()
+            defs.setdefault(f.tag, f)  # a tag appears once per source: first row wins
+        facts_by_tag: dict[int, FieldFact] = {}
+        if heading is None:
+            facts_by_tag = dict(defs)  # no section of its own: the General tags are assumed (D46)
         for f in own:
-            if f.tag in own_seen:
-                continue
-            own_seen.add(f.tag)
-            base = facts_by_tag.get(f.tag)
-            # The strategy's own row is the more specific one (D45); a bare restatement of a
-            # tag the shared table gives values or a range for does not displace it.
-            bare = not f.values and f.min_value is None
-            if base is None or not (bare and (base.values or base.min_value is not None)):
-                facts_by_tag[f.tag] = f
-        params: list[Parameter] = []
-        for f in facts_by_tag.values():
-            params.append(_parameter(f, taken))
+            if f.tag in facts_by_tag and heading is not None:
+                continue  # first row of a tag in the section wins
+            facts_by_tag[f.tag] = _with_definition(f, defs.get(f.tag))
+        params = [_parameter(f, taken) for f in facts_by_tag.values()]
         spec.strategies.append(
             Strategy(
                 name=name,
@@ -194,7 +213,10 @@ def build_algo_spec(
             )
         )
         if heading is None:
-            detail = f"code {code.value!r} ({code.meaning}) has no section; shared tags only"
+            detail = (
+                f"code {code.value!r} ({code.meaning}) has no section; "
+                "General parameters assumed; confirm against the source"
+            )
             review.append(
                 ReviewItem(
                     code.citation.page, f"Strategy[@name='{name}']", "code_without_section", detail
