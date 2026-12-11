@@ -139,7 +139,7 @@ Every item must leave `uv run ruff check .`, `uv run ruff format --check .` and
     tokens on stderr and in `<out>.usage.json`; `--record DIR` for raw responses. Tests (replay, no
     key): usage capture, estimate fallback, `usage_from_response`, the cap stopping early (and
     before page 1), no cap, recording round trip, the CLI.
-26b. `todo` **First
+26b. `blocked: do after 37, which makes the Saxo table spec this run is scored against follow D46` **First
     live extraction on one real spec** (second half of item 26). Retargeted 2026-12-10 to
     `saxotraderpro-algoguide`, a 12-page prose PDF and `use: ok`. Item 32 already built a
     table-derived spec from Saxo's public tag page, so this run has a **ground truth to score
@@ -1030,7 +1030,7 @@ Every item must leave `uv run ruff check .`, `uv run ruff format --check .` and
     - Local check on cached Saxo (not a test): record in D46 how many parameters TWAP and the
       others have now, against 12 each before.
     - Output is byte-identical over two runs. No new dependency.
-18b. `blocked: needs the API key (STATUS 8)` Change-watch, part 2: on `changed`, re-extract (needs key, 26b) and run `concord diff`
+18b. `blocked: after 26b (key now present; first prove live extraction)` Change-watch, part 2: on `changed`, re-extract (needs key, 26b) and run `concord diff`
     old vs new spec, then put the D9 breaking/non-breaking report in the alert.
 18. `blocked: hosting decision, after STATUS 2` Hosted spec portal with change-watch alerts (scope per D47: only sources whose terms allow publishing, plus customer-private workspaces) (needs hosting decision; after STATUS 2).
 
