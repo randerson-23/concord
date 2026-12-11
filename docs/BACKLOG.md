@@ -139,7 +139,7 @@ Every item must leave `uv run ruff check .`, `uv run ruff format --check .` and
     tokens on stderr and in `<out>.usage.json`; `--record DIR` for raw responses. Tests (replay, no
     key): usage capture, estimate fallback, `usage_from_response`, the cap stopping early (and
     before page 1), no cap, recording round trip, the CLI.
-26b. `todo` **First
+26b. `blocked: do after 37, which makes the Saxo table spec this run is scored against follow D46` **First
     live extraction on one real spec** (second half of item 26). Retargeted 2026-12-10 to
     `saxotraderpro-algoguide`, a 12-page prose PDF and `use: ok`. Item 32 already built a
     table-derived spec from Saxo's public tag page, so this run has a **ground truth to score
@@ -1008,7 +1008,7 @@ Every item must leave `uv run ruff check .`, `uv run ruff format --check .` and
     key is passed to the client explicitly; the error names both variables. README section added.
     Tests in `tests/test_extract.py` (precedence, fallback, error text). The variable is present in
     this session, so 26b is `todo`.
-37. `todo` **Saxo spec correctness, part 2 (D46, owner decision 2026-12-10):
+37. `done 2026-12-11` **Saxo spec correctness, part 2 (D46, owner decision 2026-12-10):
     a strategy's parameters come from its own section.** On the live page, TWAP's own table lists
     847 (= 1014), 849, 12103, 12104, 12106, 12107 and 12100. It does not list 848 or 111, yet D44
     adds every General tag to every strategy, so TWAP's FIXatdl offers parameters Saxo does not
@@ -1030,7 +1030,12 @@ Every item must leave `uv run ruff check .`, `uv run ruff format --check .` and
     - Local check on cached Saxo (not a test): record in D46 how many parameters TWAP and the
       others have now, against 12 each before.
     - Output is byte-identical over two runs. No new dependency.
-18b. `blocked: needs the API key (STATUS 8)` Change-watch, part 2: on `changed`, re-extract (needs key, 26b) and run `concord diff`
+    Done (D46): a matched section's own rows are the strategy's parameters; General rows define a tag's
+    missing name, type or description only (and a bare restatement still keeps General's values or range,
+    D45); a code with no section keeps the General tags plus the reworded review item. `Parameter.description`
+    is now filled from the row. Cached Saxo: 20 strategies, 124 parameters (was 236), TWAP 10 (was 12),
+    byte-identical over two runs. Tests in `tests/test_tables_spec.py`.
+18b. `blocked: after 26b (key now present; first prove live extraction)` Change-watch, part 2: on `changed`, re-extract (needs key, 26b) and run `concord diff`
     old vs new spec, then put the D9 breaking/non-breaking report in the alert.
 18. `blocked: hosting decision, after STATUS 2` Hosted spec portal with change-watch alerts (scope per D47: only sources whose terms allow publishing, plus customer-private workspaces) (needs hosting decision; after STATUS 2).
 

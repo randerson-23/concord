@@ -612,6 +612,13 @@ owner's choice: a strategy code with **no section of its own** (Saxo's 1010 Afte
 today's behaviour. It gets the General tags, and its `code_without_section` review item says these were
 assumed and need confirming.
 
+Implemented 2026-12-11. A section's rows are the strategy's parameters, in the section's order. Where the
+section's row for a tag lacks a name, type or description, the General row's fills it; a section row that
+merely restates a tag the General table gives codes or a range for keeps General's codes and range (D45
+kept). `Parameter.description` is now taken from the row. Local check (cached Saxo, not a test): 20
+strategies and 124 parameters (236 before); TWAP 10 (was 12); `orchestra.xml` written; 1 review item (the
+code with no section, reworded "General parameters assumed; confirm against the source"). No new dependency.
+
 ## D47 · 2026-12-10 · Owner: lead with the tool; publish converted specs only where terms allow
 
 Owner's answer to Needs owner 10 (2026-12-10): **Tool**. Concord's product is the local converter, the

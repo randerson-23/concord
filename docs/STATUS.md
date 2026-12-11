@@ -6,10 +6,11 @@
 
 ## Last run
 
-**2026-12-10 (daily firing) — API key name (backlog 38).** Worker made live extraction read
-`CONCORD_ANTHROPIC_API_KEY` first, then `ANTHROPIC_API_KEY`, and passed it explicitly to the client.
-The key is now present in this session (checked by name only), so backlog 26b, the first live
-extraction, is unblocked. No new dependency.
+**2026-12-11 (daily firing) — Saxo spec correctness, part 2 (backlog 37, D46).** Worker made a strategy
+carry only the parameters its own section lists; General tables now only define a tag's missing name, type
+or description. On Saxo's public page that is 124 parameters (was 236), 10 for TWAP (was 12). The code with
+no section keeps the General tags and its review item says they are assumed. No new dependency. Next:
+26b, the first live extraction.
 
 ## Needs owner
 
