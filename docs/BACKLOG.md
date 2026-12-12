@@ -139,7 +139,7 @@ Every item must leave `uv run ruff check .`, `uv run ruff format --check .` and
     tokens on stderr and in `<out>.usage.json`; `--record DIR` for raw responses. Tests (replay, no
     key): usage capture, estimate fallback, `usage_from_response`, the cap stopping early (and
     before page 1), no cap, recording round trip, the CLI.
-26b. `blocked: do after 37, which makes the Saxo table spec this run is scored against follow D46` **First
+26b. `todo` (37 done 2026-12-11; the table spec it scores against now follows D46: 124 parameters, TWAP 10) **First
     live extraction on one real spec** (second half of item 26). Retargeted 2026-12-10 to
     `saxotraderpro-algoguide`, a 12-page prose PDF and `use: ok`. Item 32 already built a
     table-derived spec from Saxo's public tag page, so this run has a **ground truth to score
