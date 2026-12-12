@@ -162,22 +162,37 @@ class AnthropicBackend:
         self.model = model
         self.max_tokens = max_tokens
         self.last_usage: Usage | None = None
+        self._force_tool = True
 
     def complete(self, system: str, user: str, schema: dict[str, Any]) -> str:  # pragma: no cover
-        resp = self._client.messages.create(
-            model=self.model,
-            max_tokens=self.max_tokens,
-            system=system,
-            messages=[{"role": "user", "content": user}],
-            tools=[
-                {
-                    "name": "record_fragment",
-                    "description": "Record the extraction.",
-                    "input_schema": schema,
-                }
-            ],
-            tool_choice={"type": "tool", "name": "record_fragment"},
-        )
+        def call(choice: dict[str, str]) -> Any:
+            return self._client.messages.create(
+                model=self.model,
+                max_tokens=self.max_tokens,
+                system=system,
+                messages=[{"role": "user", "content": user}],
+                tools=[
+                    {
+                        "name": "record_fragment",
+                        "description": "Record the extraction.",
+                        "input_schema": schema,
+                    }
+                ],
+                tool_choice=choice,
+            )
+
+        # Some models reject a forced tool call; then ask for it in the system prompt instead.
+        if self._force_tool:
+            try:
+                resp = call({"type": "tool", "name": "record_fragment"})
+            except Exception as exc:
+                if "tool_choice" not in str(exc):
+                    raise
+                self._force_tool = False
+        if not self._force_tool:
+            note = "\n\nRespond only by calling the record_fragment tool exactly once."
+            system = system + note
+            resp = call({"type": "auto"})
         self.last_usage = usage_from_response(getattr(resp, "usage", None))
         for block in resp.content:
             if block.type == "tool_use":

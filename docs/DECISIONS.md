@@ -629,3 +629,24 @@ terms forbid derivative works (Cboe) is never published or hosted by us. Each pu
 its terms recorded in `corpus/sources.yaml`. Item 18 (hosted portal) is scoped to those sources plus
 customer-private workspaces. Asking venues for permission is out of scope for now.
 
+
+## D48 · 2026-12-12 · First live extraction (backlog 26b) on `saxotraderpro-algoguide`
+
+Run with `CONCORD_ANTHROPIC_API_KEY`, model `claude-opus-5-5`, 12 pages, cap 150,000 not reached. **Finding:**
+Opus 5.5 returns a 400 for a forced `tool_choice`, so `AnthropicBackend` now tries the forced call once, and on
+that error asks with `tool_choice: auto` plus a system-prompt line, remembering the choice (test added).
+**Numbers:** 74,360 input and 13,905 output tokens; at $4 / $20 per million (claude-api skill table, cached
+2026-11-03) about $0.30 + $0.28 = $0.58. 73 of 73 facts carry a citation; `concord verify` 84 of 84 citations
+verified, 65 quotes also appear on other pages (kept, D26). Review list: 2 items, both "conflict: wire value ''
+in use" (LiquiditySeeking p.6, Target Close p.9, so those two strategies were dropped). Lint (dictionary
+fetched): 0 errors, 9 warnings, each "wire value is outside the tag 847 code set", because the guide names
+strategies in prose and the model put the display name in `wire_value` (ImplementationShortfall got `''`).
+**Scored against the table spec (D46, 20 strategies, 124 parameters):** the guide run gave 9 strategies and
+44 parameters. By normalised name 6 of 9 match (Dark, Iceberg, ImplementationShortfall, TWAP, VWAP,
+WithVolume): precision 6/9, recall 6/20; the 3 others (LOC, MOC, Price Peg) look like Limit_on_Close_LOC,
+Market_on_Close_MOC and Peg, so with those synonyms 9/9 and 9/20. By wire value 0 match (the guide states no
+FIX values). Parameter tags: 0 of 44 have a `fix_tag`, so tag precision and recall are 0; by name only about
+one parameter per matched strategy agrees (guide uses UI labels like Duration and Limit Price, the table
+uses FIX names). The two Saxo documents describe different things (SaxoTraderPRO UI vs FIX API), so these are
+labelled differences, not extraction errors. Where extraction went wrong: invented/empty wire values (26c).
+Outputs stay in `corpus/cache/` (rule 2). `anthropic` (MIT) was installed through the existing `llm` extra.

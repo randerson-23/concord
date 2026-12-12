@@ -340,3 +340,30 @@ def test_missing_key_error_names_both_variables_and_no_value(monkeypatch) -> Non
         AnthropicBackend()
     text = str(err.value)
     assert "CONCORD_ANTHROPIC_API_KEY" in text and "ANTHROPIC_API_KEY" in text
+
+
+def test_a_model_that_rejects_a_forced_tool_call_is_asked_with_auto(monkeypatch) -> None:
+    import sys
+
+    from concord.extract import AnthropicBackend
+
+    calls: list[dict] = []
+
+    class _Messages:
+        def create(self, **kw):
+            calls.append(kw["tool_choice"])
+            if kw["tool_choice"]["type"] == "tool":
+                raise RuntimeError('tool_choice: type "tool" and "any" are not supported')
+            block = SimpleNamespace(type="tool_use", input={"strategies": []})
+            return SimpleNamespace(content=[block], usage=None)
+
+    class _Client:
+        def __init__(self, api_key: str) -> None:
+            self.messages = _Messages()
+
+    monkeypatch.setitem(sys.modules, "anthropic", SimpleNamespace(Anthropic=_Client))
+    monkeypatch.setenv("CONCORD_ANTHROPIC_API_KEY", "k")
+    backend = AnthropicBackend()
+    assert json.loads(backend.complete("sys", "PAGE 1\nx", {})) == {"strategies": []}
+    backend.complete("sys", "PAGE 2\nx", {})
+    assert [c["type"] for c in calls] == ["tool", "auto", "auto"]  # asked once, then remembered

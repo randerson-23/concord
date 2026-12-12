@@ -139,7 +139,7 @@ Every item must leave `uv run ruff check .`, `uv run ruff format --check .` and
     tokens on stderr and in `<out>.usage.json`; `--record DIR` for raw responses. Tests (replay, no
     key): usage capture, estimate fallback, `usage_from_response`, the cap stopping early (and
     before page 1), no cap, recording round trip, the CLI.
-26b. `blocked: do after 37, which makes the Saxo table spec this run is scored against follow D46` **First
+26b. `done 2026-12-12` (see D48; follow-ups 26c) **First
     live extraction on one real spec** (second half of item 26). Retargeted 2026-12-10 to
     `saxotraderpro-algoguide`, a 12-page prose PDF and `use: ok`. Item 32 already built a
     table-derived spec from Saxo's public tag page, so this run has a **ground truth to score
@@ -160,6 +160,15 @@ Every item must leave `uv run ruff check .`, `uv run ruff format --check .` and
       skill), verified-fact share, the review list's top 3 reasons, lint findings, and the
       diff-against-tables summary (precision and recall on strategies and parameter tags). Put
       the numbers in a DECISIONS entry and STATUS.
+26c. `todo` **Make live extraction usable on prose guides (D48 follow-ups).** (Added 2026-12-12.) The first
+    live run (26b) found: the model fills a strategy's `wire_value` with the strategy's display name or
+    an empty string when the guide gives no FIX value, so two strategies were dropped as "wire value ''
+    in use" and lint warns on every code. Parameters carry no `fix_tag` because the guide names UI
+    labels only. Do this: (1) tell the prompt to leave `wire_value` and `fix_tag` out when the page does
+    not state them, and let the IR/merge accept a strategy with no wire value (review item, not a
+    conflict); (2) match guide to table specs by normalised strategy name and parameter label in a
+    `concord diff`-style report. Acceptance: replay test on the recorded Saxo responses is not possible
+    (hard rule 2), so use a synthetic prose page with recorded responses.
 25b. `done 2026-11-19` **HTML text layer for HTML sources.** `concord.html.read_html(path) ->
     list[Page]` turns an HTML spec into pages, one per `h1`/`h2` section, with the
     section heading as the page's `locator` (the `Citation.locator` field already

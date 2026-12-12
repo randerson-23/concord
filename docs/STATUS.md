@@ -6,11 +6,12 @@
 
 ## Last run
 
-**2026-12-11 (daily firing) — Saxo spec correctness, part 2 (backlog 37, D46).** Worker made a strategy
-carry only the parameters its own section lists; General tables now only define a tag's missing name, type
-or description. On Saxo's public page that is 124 parameters (was 236), 10 for TWAP (was 12). The code with
-no section keeps the General tags and its review item says they are assumed. No new dependency. Next:
-26b, the first live extraction.
+**2026-12-12 (daily firing) — first live extraction (backlog 26b, D48).** Worker ran Opus 5.5 over the 12-page
+SaxoTraderPRO algo guide: 74k input and 14k output tokens, about $0.58. All 73 facts carry a verified quote
+(84 of 84 citations pass). It found 9 strategies against 20 in the table spec; 6 match by name. The model put
+names or empty strings where the guide states no FIX wire value, so 2 strategies were dropped (review list)
+and lint warns on all 9. Fixed the forced-tool-choice 400 on Opus 5.5. Next: 26c, fix the prompt and merge rules.
+No new dependency.
 
 ## Needs owner
 
