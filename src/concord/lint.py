@@ -152,6 +152,8 @@ def lint_spec(
     if codes is not None:
         union = dictionary.fields[ident].union
         for strategy in spec.strategies:
+            if strategy.wire_value is None:
+                continue  # reported below
             if strategy.wire_value not in codes.values and not value_allowed(
                 strategy.wire_value, union
             ):
@@ -165,6 +167,15 @@ def lint_spec(
                 )
 
     for strategy in spec.strategies:
+        if strategy.wire_value is None:
+            findings.append(
+                Finding(
+                    "warning",
+                    f"Strategy[@name='{strategy.name}']",
+                    "no wire value stated in the source; the strategy cannot be written to "
+                    f"FIXatdl or Orchestra (tag {ident})",
+                )
+            )
         for param in strategy.parameters:
             _lint_parameter(strategy, param, dictionary, undefined, findings)
     return findings

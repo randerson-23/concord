@@ -160,7 +160,7 @@ Every item must leave `uv run ruff check .`, `uv run ruff format --check .` and
       skill), verified-fact share, the review list's top 3 reasons, lint findings, and the
       diff-against-tables summary (precision and recall on strategies and parameter tags). Put
       the numbers in a DECISIONS entry and STATUS.
-26c. `todo` **Make live extraction honest on prose guides (D48 follow-ups).** (Added 2026-12-12; sharpened
+26c. `done 2026-12-13` **Make live extraction honest on prose guides (D48 follow-ups).** (Added 2026-12-12; sharpened
     2026-12-13.) The first live run (26b) put display names, or `''`, into `wire_value` where the guide
     states no FIX value. Two strategies were dropped as "wire value '' in use", lint warned on all
     nine, and no parameter has a `fix_tag`. The rule "Concord does not ship guesses" says a value
@@ -185,6 +185,7 @@ Every item must leave `uv run ruff check .`, `uv run ruff format --check .` and
       value; the other two come out with no wire value and review items; nothing is dropped; and
       FIXatdl writes the first and warns about the other two.
     - Old specs and tests still load and pass. No new dependency.
+    Done (D49): see DECISIONS. Follow-up: a CLI warning on stderr when `convert` skips strategies.
 26d. `todo` **Merge a prose guide into a table spec: `concord merge BASE.json EXTRA.json`.**
     (Added 2026-12-13.) D48 showed the two Saxo documents are complementary. The FIX tag page has
     wire values and tags (item 32); the SaxoTraderPRO guide has what traders see: strategy

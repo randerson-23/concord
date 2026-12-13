@@ -162,7 +162,7 @@ def render_library(entries: Sequence[LibraryEntry], roe: Sequence[RoeSpec] = ())
         page_slugs = strategy_slugs(spec)
         for s in spec.strategies:
             href = f"{slug}/strategies/{page_slugs[s.name]}.html"
-            finder.append((entry.provider, s.label or s.name, s.wire_value, href, s.name))
+            finder.append((entry.provider, s.label or s.name, s.wire_value or "-", href, s.name))
     finder.sort(key=lambda r: (r[0].lower(), r[4], r[3]))
     rows = [
         f'<tr><td>{escape(p)}</td><td><a href="{escape(href)}">{escape(label)}</a></td>'

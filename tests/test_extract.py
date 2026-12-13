@@ -367,3 +367,72 @@ def test_a_model_that_rejects_a_forced_tool_call_is_asked_with_auto(monkeypatch)
     assert json.loads(backend.complete("sys", "PAGE 1\nx", {})) == {"strategies": []}
     backend.complete("sys", "PAGE 2\nx", {})
     assert [c["type"] for c in calls] == ["tool", "auto", "auto"]  # asked once, then remembered
+
+
+# --------------------------------------------------------------------------- stated wire values
+
+
+def test_a_wire_value_the_page_does_not_state_is_left_out_not_invented() -> None:
+    from concord.fixatdl import read_fixatdl, write_fixatdl
+    from concord.ir import AlgoSpec as _Spec
+    from concord.orchestra import write_orchestra
+
+    text = "Use TargetStrategy = 'VWAP7' for VWAP. Dark Pool hides orders. Peg follows the quote."
+    pages = [Page(1, text, "")]
+    resp = {
+        "strategies": [
+            {"name": "VWAP", "wire_value": "VWAP7", "citations": [_cite(1, "'VWAP7' for VWAP")]},
+            {"name": "DarkPool", "wire_value": "Dark Pool", "citations": [_cite(1, "Dark Pool")]},
+            {"name": "Peg", "wire_value": "", "citations": [_cite(1, "Peg follows the quote")]},
+        ]
+    }
+    res = extract_spec(pages, SRC, Recorded({1: json.dumps(resp)}))
+    by = {s.name: s.wire_value for s in res.spec.strategies}
+    assert by == {"VWAP": "VWAP7", "DarkPool": None, "Peg": None}  # nothing is dropped
+    reasons = sorted((r.location, r.reason) for r in res.review)
+    assert reasons == [
+        ("Strategy[@name='DarkPool']", "missing_wire_value"),
+        ("Strategy[@name='DarkPool']", "wire_value_dropped"),
+        ("Strategy[@name='Peg']", "missing_wire_value"),
+        ("Strategy[@name='Peg']", "wire_value_dropped"),
+    ]
+    # the writers write the stated one and skip the others
+    back = read_fixatdl(write_fixatdl(res.spec)).spec
+    assert [s.name for s in back.strategies] == ["VWAP"]
+    assert (
+        b"VWAP7" in write_orchestra(res.spec).xml and b"Dark" not in write_orchestra(res.spec).xml
+    )
+    assert isinstance(res.spec, _Spec)
+
+
+def test_two_strategies_without_a_wire_value_are_not_a_conflict() -> None:
+    pages = [Page(1, "Dark Pool hides orders. Peg follows the quote.", "")]
+    resp = {
+        "strategies": [
+            {"name": "Dark", "citations": [_cite(1, "Dark Pool hides orders")]},
+            {"name": "Peg", "citations": [_cite(1, "Peg follows the quote")]},
+        ]
+    }
+    res = extract_spec(pages, SRC, Recorded({1: json.dumps(resp)}))
+    assert [s.name for s in res.spec.strategies] == ["Dark", "Peg"]
+    assert not [r for r in res.review if r.reason == "conflict"]
+
+
+def test_a_spec_with_an_unstated_wire_value_still_inspects_diffs_and_renders() -> None:
+    from concord.cli import _inspect
+    from concord.diff import diff_specs
+    from concord.ir import AlgoSpec as _Spec
+    from concord.ir import Strategy
+    from concord.site import render_site
+
+    spec = _Spec(
+        strategy_identifier_tag=847,
+        strategies=[Strategy(name="Peg"), Strategy(name="VWAP", wire_value="1")],
+    )
+    assert "wire=(not stated)" in _inspect(spec)
+    pages = render_site(spec)
+    assert "wire value not stated in source" in pages["index.html"]
+    assert diff_specs(spec, spec).changes == []
+    newer = spec.model_copy(update={"strategies": spec.strategies[1:]})
+    kinds = {c.kind for c in diff_specs(spec, newer).changes}
+    assert kinds == {"strategy_removed"}

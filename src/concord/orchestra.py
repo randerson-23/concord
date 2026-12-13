@@ -375,7 +375,11 @@ def _cancel_replace(
 
 
 def write_orchestra(spec: AlgoSpec) -> OrchestraResult:
-    """Serialise the spec's fields and code sets as an Orchestra 1.0 repository."""
+    """Serialise the spec's fields and code sets as an Orchestra 1.0 repository.
+
+    A strategy with no stated wire value has no identifier to constrain, so it is skipped.
+    """
+    spec = spec.with_wire_values_only()
     fields, group = _collect(spec)
     _check_unique_names(fields)
     by_tag = sorted(fields.values(), key=lambda f: f.tag)
