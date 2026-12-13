@@ -160,15 +160,56 @@ Every item must leave `uv run ruff check .`, `uv run ruff format --check .` and
       skill), verified-fact share, the review list's top 3 reasons, lint findings, and the
       diff-against-tables summary (precision and recall on strategies and parameter tags). Put
       the numbers in a DECISIONS entry and STATUS.
-26c. `todo` **Make live extraction usable on prose guides (D48 follow-ups).** (Added 2026-12-12.) The first
-    live run (26b) found: the model fills a strategy's `wire_value` with the strategy's display name or
-    an empty string when the guide gives no FIX value, so two strategies were dropped as "wire value ''
-    in use" and lint warns on every code. Parameters carry no `fix_tag` because the guide names UI
-    labels only. Do this: (1) tell the prompt to leave `wire_value` and `fix_tag` out when the page does
-    not state them, and let the IR/merge accept a strategy with no wire value (review item, not a
-    conflict); (2) match guide to table specs by normalised strategy name and parameter label in a
-    `concord diff`-style report. Acceptance: replay test on the recorded Saxo responses is not possible
-    (hard rule 2), so use a synthetic prose page with recorded responses.
+26c. `todo` **Make live extraction honest on prose guides (D48 follow-ups).** (Added 2026-12-12; sharpened
+    2026-12-13.) The first live run (26b) put display names, or `''`, into `wire_value` where the guide
+    states no FIX value. Two strategies were dropped as "wire value '' in use", lint warned on all
+    nine, and no parameter has a `fix_tag`. The rule "Concord does not ship guesses" says a value
+    the page does not state must be absent, not invented.
+    Do this:
+    - **IR:** `Strategy.wire_value` becomes optional (`str | None`). This is additive per the CLAUDE.md
+      IR rule (no meaning change for specs that have it); add a DECISIONS entry. Merge treats two
+      strategies with no wire value as distinct by name, never as a conflict. A strategy with no
+      wire value gets a `missing_wire_value` review item.
+    - **Writers:** the FIXatdl writer cannot write a strategy without a wire value, so it skips it
+      and lists it in the result warnings (FIXatdl `wireValue` is required). Orchestra does the
+      same for the scenario's identifier. The site shows "wire value not stated in source".
+    - **Prompt:** "If the page does not state the FIX wire value or tag, leave `wire_value` /
+      `fix_tag` out. Never use the display name as a wire value." Plus a post-check: a `wire_value`
+      equal to the strategy's name or label (after normalising) that is not quoted as a value is
+      dropped, with a review item.
+    - **Lint:** a strategy with no wire value is a warning that names the strategy, not "outside the
+      code set".
+    Acceptance:
+    - A synthetic prose page (test-generated) whose recorded response holds one strategy with a
+      quoted value, one with the display name as its value, and one with `''`. The first keeps its
+      value; the other two come out with no wire value and review items; nothing is dropped; and
+      FIXatdl writes the first and warns about the other two.
+    - Old specs and tests still load and pass. No new dependency.
+26d. `todo` **Merge a prose guide into a table spec: `concord merge BASE.json EXTRA.json`.**
+    (Added 2026-12-13.) D48 showed the two Saxo documents are complementary. The FIX tag page has
+    wire values and tags (item 32); the SaxoTraderPRO guide has what traders see: strategy
+    descriptions, UI labels such as Duration and Limit Price, and behaviour. Brokers usually spread
+    a spec over several documents, so reconciling them, with every fact still cited to its own
+    source, is the real job and a selling point.
+    Do this:
+    - Match strategies by normalised name, with synonyms from a parenthesised abbreviation (the
+      guide's `MOC` ↔ `Market on Close (MOC)`, `Price Peg` ↔ `Peg` as a review-flagged fuzzy
+      match). Match parameters by tag, else by normalised name or label.
+    - BASE wins on wire values, tags and types. EXTRA fills a missing description, label, bounds
+      or enum label, each keeping EXTRA's citation (a fact can carry citations from two sources).
+    - Every disagreement (both sides state a value and they differ) is a review item with both
+      citations, never a silent overwrite.
+    - Unmatched EXTRA strategies or parameters become review items, not new strategies.
+    - Output: `spec.json` plus `merge-report.html` (matched, filled, disagreements, unmatched), with
+      `concord review --serve` working on the result.
+    Acceptance:
+    - Two synthetic specs (test-written) covering an exact match, a parenthesised-abbreviation
+      match, a fuzzy match flagged for review, a filled description with its EXTRA citation, a
+      disagreement on bounds, and an unmatched EXTRA strategy.
+    - Output is byte-identical over two runs.
+    - Local check (not a test): merge the cached Saxo guide run into the D46 table spec and record
+      matched, filled and disagreement counts in DECISIONS.
+    No new dependency.
 25b. `done 2026-11-19` **HTML text layer for HTML sources.** `concord.html.read_html(path) ->
     list[Page]` turns an HTML spec into pages, one per `h1`/`h2` section, with the
     section heading as the page's `locator` (the `Citation.locator` field already
@@ -1044,7 +1085,7 @@ Every item must leave `uv run ruff check .`, `uv run ruff format --check .` and
     D45); a code with no section keeps the General tags plus the reworded review item. `Parameter.description`
     is now filled from the row. Cached Saxo: 20 strategies, 124 parameters (was 236), TWAP 10 (was 12),
     byte-identical over two runs. Tests in `tests/test_tables_spec.py`.
-18b. `blocked: after 26b (key now present; first prove live extraction)` Change-watch, part 2: on `changed`, re-extract (needs key, 26b) and run `concord diff`
+18b. `blocked: after 26c (live extraction must stop inventing wire values first)` Change-watch, part 2: on `changed`, re-extract (needs key, 26b) and run `concord diff`
     old vs new spec, then put the D9 breaking/non-breaking report in the alert.
 18. `blocked: hosting decision, after STATUS 2` Hosted spec portal with change-watch alerts (scope per D47: only sources whose terms allow publishing, plus customer-private workspaces) (needs hosting decision; after STATUS 2).
 
