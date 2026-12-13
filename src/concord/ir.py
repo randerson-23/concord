@@ -311,7 +311,11 @@ class Strategy(_Cited):
     """One algorithm offered by a provider: VWAP, TWAP, Implementation Shortfall..."""
 
     name: str = Field(description="Unique identifier within the spec.")
-    wire_value: str = Field(description="Value sent in the strategy identifier tag (847).")
+    wire_value: str | None = Field(
+        default=None,
+        description="Value sent in the strategy identifier tag (847); absent when the source "
+        "does not state it (a guess is never written here).",
+    )
     version: str = "1"
     label: str | None = Field(default=None, description="Name shown to traders.")
     description: str | None = None
@@ -386,6 +390,17 @@ class AlgoSpec(_Model):
             if s.name == name:
                 return s
         raise KeyError(f"no strategy {name!r}")
+
+    def with_wire_values_only(self) -> AlgoSpec:
+        """A copy without the strategies whose source states no wire value.
+
+        FIXatdl and Orchestra both need the value, so their writers skip those strategies
+        (review items name them; a wire value is never invented).
+        """
+        keep = [s for s in self.strategies if s.wire_value is not None]
+        if len(keep) == len(self.strategies):
+            return self
+        return self.model_copy(update={"strategies": keep})
 
     def iter_citations(self):
         for s in self.strategies:

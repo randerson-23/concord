@@ -6,12 +6,11 @@
 
 ## Last run
 
-**2026-12-12 (daily firing) — first live extraction (backlog 26b, D48).** Worker ran Opus 5.5 over the 12-page
-SaxoTraderPRO algo guide: 74k input and 14k output tokens, about $0.58. All 73 facts carry a verified quote
-(84 of 84 citations pass). It found 9 strategies against 20 in the table spec; 6 match by name. The model put
-names or empty strings where the guide states no FIX wire value, so 2 strategies were dropped (review list)
-and lint warns on all 9. Fixed the forced-tool-choice 400 on Opus 5.5. Next: 26c, fix the prompt and merge rules.
-No new dependency.
+**2026-12-13 (daily firing) — honest wire values (backlog 26c, D49).** Worker made a strategy's wire value
+optional, told the extraction prompt never to use a display name as one, and dropped any value the quote
+does not print as a value (review item `wire_value_dropped`, then `missing_wire_value`). FIXatdl and Orchestra
+skip such strategies, lint warns, and nothing is dropped from `spec.json`. No live call this firing, so no new
+cost. Next: 26d, merge a prose guide into a table spec. No new dependency.
 
 ## Needs owner
 

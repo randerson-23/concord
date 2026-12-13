@@ -122,7 +122,8 @@ def _inspect(spec: AlgoSpec) -> str:
     lines = [f"provider: {spec.provider or '-'}   strategy tag: {spec.strategy_identifier_tag}"]
     for s in spec.strategies:
         lines.append("")
-        lines.append(f"{s.label or s.name}  [{s.name}]  wire={s.wire_value}  v{s.version}")
+        wire = s.wire_value if s.wire_value is not None else "(not stated)"
+        lines.append(f"{s.label or s.name}  [{s.name}]  wire={wire}  v{s.version}")
         for p in s.parameters:
             tag = str(p.fix_tag) if p.fix_tag else "-"
             flags = "req" if p.required else "   "

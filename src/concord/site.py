@@ -170,22 +170,28 @@ class _Renderer:
             )
         h.append("<h2>Strategies</h2><table><tr><th>Name</th><th>Label</th>")
         h.append("<th>Wire value</th><th>Parameters</th></tr>")
-        wire_counts = Counter(x.wire_value for x in spec.strategies)
+        wire_counts = Counter(x.wire_value for x in spec.strategies if x.wire_value is not None)
         for s in spec.strategies:
             link = f"strategies/{self.slugs[s.name]}.html"
             shared = (
                 ' <span class="badge">shared wire value</span>'
-                if wire_counts[s.wire_value] > 1
+                if s.wire_value is not None and wire_counts[s.wire_value] > 1
                 else ""
             )
             h.append(
                 f'<tr><td><a href="{escape(link)}">{escape(s.name)}</a></td>'
                 f"<td>{escape(s.label or '')}</td>"
-                f"<td><code>{escape(s.wire_value)}</code>{shared}</td>"
+                f"<td>{self.wire(s)}{shared}</td>"
                 f"<td>{len(s.parameters)}</td></tr>"
             )
         h.append("</table>")
         return self.page(spec.provider or "Algo specification", "\n".join(h), "")
+
+    @staticmethod
+    def wire(s: Strategy) -> str:
+        if s.wire_value is None:
+            return "<em>wire value not stated in source</em>"
+        return f"<code>{escape(s.wire_value)}</code>"
 
     def param_row(self, p: Parameter) -> str:
         enums = "<br>".join(
@@ -221,7 +227,7 @@ class _Renderer:
         h = [f"<h1>{escape(s.label or s.name)}</h1>"]
         h.append(
             f"<p>Name <code>{escape(s.name)}</code>, wire value "
-            f"<code>{escape(s.wire_value)}</code>, version {escape(s.version)}"
+            f"{self.wire(s)}, version {escape(s.version)}"
             f"{self.cites(s.citations, s.review)}</p>"
         )
         if s.description:

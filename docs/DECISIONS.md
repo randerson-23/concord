@@ -650,3 +650,16 @@ one parameter per matched strategy agrees (guide uses UI labels like Duration an
 uses FIX names). The two Saxo documents describe different things (SaxoTraderPRO UI vs FIX API), so these are
 labelled differences, not extraction errors. Where extraction went wrong: invented/empty wire values (26c).
 Outputs stay in `corpus/cache/` (rule 2). `anthropic` (MIT) was installed through the existing `llm` extra.
+
+## D49 · 2026-12-13 · A strategy's wire value may be absent (additive IR change)
+
+`Strategy.wire_value` is now `str | None` (default `None`). It is additive: every spec that has a value reads
+and writes as before, so `IR_VERSION` is unchanged. Why: D48 showed the model filling it with display names or
+`''` when a prose guide states no FIX value, which breaks "Concord does not ship guesses". **Extraction:** the
+system prompt says to leave `wire_value` / `fix_tag` out when not stated; a post-check drops a wire value that
+is blank, or equals the strategy's name or label (after normalising) and is not printed as a value in a cited
+quote (in quotes or after `=`), with a `wire_value_dropped` review item; a strategy still without one at the
+end gets `missing_wire_value`. Two strategies with no wire value are distinct by name, never a conflict.
+**Writers:** FIXatdl and Orchestra skip such strategies (`AlgoSpec.with_wire_values_only()`), since both need
+the identifier; the review items name them. **Lint:** a warning "no wire value stated in the source". **Site,
+`inspect`, library, review, diff:** show "not stated"; diff matches a rename on wire value only when one exists.

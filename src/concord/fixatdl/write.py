@@ -60,7 +60,7 @@ def write_fixatdl(spec: AlgoSpec) -> bytes:
         root.set("draftFlagIdentifierTag", str(spec.draft_flag_identifier_tag))
     if spec.description:
         etree.SubElement(root, _c("Description")).text = spec.description
-    for strategy in spec.strategies:
+    for strategy in spec.with_wire_values_only().strategies:
         _strategy(root, strategy)
     return etree.tostring(root, xml_declaration=True, encoding="UTF-8", pretty_print=True)
 
@@ -73,7 +73,7 @@ def _strategy(parent: etree._Element, s: Strategy) -> None:
     el.set("name", s.name)
     if s.label:
         el.set("uiRep", s.label)
-    el.set("wireValue", s.wire_value)
+    el.set("wireValue", s.wire_value or "")
     el.set("version", s.version)
     for attr, value in (
         ("fixMsgType", s.fix_msg_type),

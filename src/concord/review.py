@@ -74,7 +74,7 @@ def _fact(spec: AlgoSpec | None, location: str) -> str:
         strategy = next(s for s in spec.strategies if s.name == name)
     except StopIteration:
         return "not kept in spec.json"
-    desc = f"strategy wire value {strategy.wire_value}"
+    desc = f"strategy wire value {strategy.wire_value or 'not stated'}"
     if len(segs) > 1:
         try:
             param = strategy.parameter(segs[1][1])

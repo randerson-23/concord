@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from collections.abc import Sequence
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
@@ -48,6 +49,8 @@ documents into a JSON structure. Rules:
   VERBATIM from the `--- page text ---` section. Do not quote the layout text: its
   words can carry stray spaces. Do not paraphrase the quote.
 - Wire values, tags, defaults and bounds are strings exactly as printed.
+- If the page does not state the FIX wire value of a strategy or the FIX tag of a parameter,
+  leave `wire_value` / `fix_tag` out. Never use the display name as a wire value.
 - If the page contains no algo specification content, return {"strategies": []}.
 """
 
@@ -326,6 +329,33 @@ def _strip_citations(node: Any) -> Any:
     return node
 
 
+_NORM = re.compile(r"[^a-z0-9]")
+
+
+def _states_value(value: str, quotes: Sequence[str]) -> bool:
+    """True when a quote prints ``value`` as a value: in quotes, or after ``=``."""
+    v = re.escape(value)
+    pattern = re.compile(rf"""(["'\u2018\u2019\u201c\u201d]){v}\1|=\s*{v}(?![A-Za-z0-9])""")
+    return any(pattern.search(q) for q in quotes)
+
+
+def _check_wire_value(s: Strategy, page_no: int, review: list[ReviewItem]) -> Strategy:
+    """Drop a wire value the page does not state: empty, or just the strategy's own name."""
+    wire = s.wire_value
+    if wire is None:
+        return s
+    quotes = [c.quote for c in s.citations if c.quote]
+    names = {_NORM.sub("", x.lower()) for x in (s.name, s.label) if x}
+    if wire.strip() and not (
+        _NORM.sub("", wire.lower()) in names and not _states_value(wire, quotes)
+    ):
+        return s
+    loc = f"Strategy[@name='{s.name}']"
+    detail = f"wire value {wire!r} is not stated on the page as a value; dropped"
+    review.append(ReviewItem(page_no, loc, "wire_value_dropped", detail))
+    return s.model_copy(update={"wire_value": None})
+
+
 def _filter_fragment(
     frag: Fragment, pages: Sequence[Page], source_id: str, page_no: int, review: list[ReviewItem]
 ) -> list[Strategy]:
@@ -366,11 +396,8 @@ def _filter_fragment(
         if not good and not params and not edits:
             reject(sloc, s.citations, "strategy", s)
             continue
-        out.append(
-            s.model_copy(
-                update={"citations": good, "parameters": params, "edits": edits},
-            )
-        )
+        kept = s.model_copy(update={"citations": good, "parameters": params, "edits": edits})
+        out.append(_check_wire_value(kept, page_no, review))
     return out
 
 
@@ -455,7 +482,7 @@ def _merge(
         have = next((b for b in strategies if b.name == s.name), None)
         if have is not None:
             strategies[strategies.index(have)] = _merge_strategy(have, s, page, review)
-        elif any(b.wire_value == s.wire_value for b in strategies):
+        elif s.wire_value is not None and any(b.wire_value == s.wire_value for b in strategies):
             loc = f"Strategy[@name='{s.name}']"
             review.append(ReviewItem(page, loc, "conflict", f"wire value {s.wire_value!r} in use"))
         else:
@@ -515,5 +542,12 @@ def extract_spec(
             continue
         kept = _filter_fragment(frag, pages, source.id, page.number, review)
         strategies = _merge(strategies, kept, page.number, review)
+    for s in strategies:
+        if s.wire_value is None:
+            page_no = s.citations[0].page if s.citations else None
+            detail = "the source states no wire value; left out of FIXatdl and Orchestra"
+            review.append(
+                ReviewItem(page_no, f"Strategy[@name='{s.name}']", "missing_wire_value", detail)
+            )
     spec = AlgoSpec(provider=provider, sources=[source], strategies=strategies)
     return ExtractionResult(spec, review, page_usage, stopped_at)
