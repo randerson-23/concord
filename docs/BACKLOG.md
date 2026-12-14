@@ -186,7 +186,7 @@ Every item must leave `uv run ruff check .`, `uv run ruff format --check .` and
       FIXatdl writes the first and warns about the other two.
     - Old specs and tests still load and pass. No new dependency.
     Done (D49): see DECISIONS. Follow-up: a CLI warning on stderr when `convert` skips strategies.
-26d. `todo` **Merge a prose guide into a table spec: `concord merge BASE.json EXTRA.json`.**
+26d. `done 2026-12-14` **Merge a prose guide into a table spec: `concord merge BASE.json EXTRA.json`.**
     (Added 2026-12-13.) D48 showed the two Saxo documents are complementary. The FIX tag page has
     wire values and tags (item 32); the SaxoTraderPRO guide has what traders see: strategy
     descriptions, UI labels such as Duration and Limit Price, and behaviour. Brokers usually spread
@@ -211,6 +211,9 @@ Every item must leave `uv run ruff check .`, `uv run ruff format --check .` and
     - Local check (not a test): merge the cached Saxo guide run into the D46 table spec and record
       matched, filled and disagreement counts in DECISIONS.
     No new dependency.
+    Done (D50): `concord merge BASE EXTRA --out DIR` and `concord.merge`. Follow-up: `concord review
+    --serve` on a merged folder needs a multi-source page loader (it reads one `--source`); the review
+    items and `merge-report.html` are written today.
 25b. `done 2026-11-19` **HTML text layer for HTML sources.** `concord.html.read_html(path) ->
     list[Page]` turns an HTML spec into pages, one per `h1`/`h2` section, with the
     section heading as the page's `locator` (the `Citation.locator` field already
