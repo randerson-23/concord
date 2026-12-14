@@ -262,6 +262,10 @@ def main(argv: list[str] | None = None) -> int:
     tb.add_argument(
         "--site", metavar="DIR", help="also write browsable pages (needs --to orchestra)"
     )
+    mg = sub.add_parser("merge", help="merge a prose guide (EXTRA) into a table spec (BASE)")
+    mg.add_argument("base", help="spec with wire values and tags: the authority")
+    mg.add_argument("extra", help="spec that fills labels, descriptions and bounds")
+    mg.add_argument("--out", required=True, help="folder for spec.json, review.json, report")
     td = sub.add_parser("tables-diff", help="diff the rules of engagement of two PDF versions")
     td.add_argument("old")
     td.add_argument("new")
@@ -295,6 +299,19 @@ def main(argv: list[str] | None = None) -> int:
             print(json.dumps(AlgoSpec.model_json_schema(), indent=2))
         elif args.cmd == "inspect":
             print(_inspect(_load(args.file)))
+        elif args.cmd == "merge":
+            from concord.merge import merge_specs, render_report
+
+            result = merge_specs(_load(args.base), _load(args.extra))
+            out = Path(args.out)
+            out.mkdir(parents=True, exist_ok=True)
+            (out / "spec.json").write_text(result.spec.model_dump_json(indent=2, exclude_none=True))
+            (out / "review.json").write_text(
+                json.dumps([r.to_dict() for r in result.review], indent=2) + "\n"
+            )
+            (out / "merge-report.html").write_text(render_report(result), encoding="utf-8")
+            print(f"{result.report.summary()}; wrote {out}")
+            return 2 if result.review else 0
         elif args.cmd == "diff":
             old_roe, new_roe = _roe_file(args.old), _roe_file(args.new)
             if (old_roe is None) != (new_roe is None):

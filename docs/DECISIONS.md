@@ -663,3 +663,21 @@ end gets `missing_wire_value`. Two strategies with no wire value are distinct by
 **Writers:** FIXatdl and Orchestra skip such strategies (`AlgoSpec.with_wire_values_only()`), since both need
 the identifier; the review items name them. **Lint:** a warning "no wire value stated in the source". **Site,
 `inspect`, library, review, diff:** show "not stated"; diff matches a rename on wire value only when one exists.
+
+## D50 · 2026-12-14 · Merging two documents of one provider: BASE is authority, EXTRA fills, nothing is silent
+
+`concord merge BASE EXTRA --out DIR` (`concord.merge.merge_specs`) writes `spec.json`, `review.json` and a
+static `merge-report.html`; it exits 2 when review items exist. **Strategies** match by normalised name, then
+by a shared form from a parenthesised abbreviation (`MOC` and `Market on Close (MOC)`), then, only for a single
+unmatched candidate, by one name containing the other (`Peg` and `Price Peg`), which also gets a `merge_fuzzy`
+review item. **Parameters** match by tag, else by normalised name. BASE wins on wire values, tags and types.
+EXTRA fills a missing strategy label, description or wire value, and a parameter's description, bounds, tag and
+enum labels; each filled fact also carries EXTRA's citations, so it stays cited to both documents. Where both
+state a different value, BASE is kept and a `merge_disagreement` item carries both citations' quotes.
+Unmatched EXTRA strategies, parameters and enum values are `merge_unmatched` items and are never added. Two
+sources with one id but different documents are refused. **Local check (2026-12-14, not a test):** the Saxo
+tag page spec (D46, 20 strategies) as BASE and the guide re-read from the recorded D48 responses under D49 (11
+strategies) as EXTRA: all 11 strategies matched (1 by partial name), 11 strategy fields filled (labels and
+descriptions), 4 of 49 guide parameters matched (the guide names UI labels such as Duration and Limit Price,
+the table names FIX fields), 45 unmatched, 4 disagreements (all the IWouldPrice description), output byte-
+identical over two runs. No new dependency.

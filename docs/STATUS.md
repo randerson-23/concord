@@ -6,11 +6,11 @@
 
 ## Last run
 
-**2026-12-13 (daily firing) — honest wire values (backlog 26c, D49).** Worker made a strategy's wire value
-optional, told the extraction prompt never to use a display name as one, and dropped any value the quote
-does not print as a value (review item `wire_value_dropped`, then `missing_wire_value`). FIXatdl and Orchestra
-skip such strategies, lint warns, and nothing is dropped from `spec.json`. No live call this firing, so no new
-cost. Next: 26d, merge a prose guide into a table spec. No new dependency.
+**2026-12-14 (daily firing) — merge two documents (backlog 26d, D50).** Worker added `concord merge BASE
+EXTRA --out DIR`: the table spec stays the authority on wire values and tags, the prose guide fills labels,
+descriptions and bounds (each fact cited to both documents), and every disagreement or unmatched item becomes a
+review item. On Saxo, all 11 guide strategies matched the 20 table strategies, but only 4 of 49 guide parameters
+matched, because the guide names UI labels, not FIX fields. No live model call, no new dependency. Next: 18b.
 
 ## Needs owner
 
