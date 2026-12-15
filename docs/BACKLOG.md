@@ -1089,8 +1089,34 @@ Every item must leave `uv run ruff check .`, `uv run ruff format --check .` and
     D45); a code with no section keeps the General tags plus the reworded review item. `Parameter.description`
     is now filled from the row. Cached Saxo: 20 strategies, 124 parameters (was 236), TWAP 10 (was 12),
     byte-identical over two runs. Tests in `tests/test_tables_spec.py`.
-18b. `todo` (after 26d; 26c done 2026-12-13) Change-watch, part 2: on `changed`, re-extract (needs key, 26b) and run `concord diff`
-    old vs new spec, then put the D9 breaking/non-breaking report in the alert.
+18b. `todo` **Change-watch, part 2: when a prose spec changes, re-extract and report what breaks.**
+    (Sharpened 2026-12-15.) Item 18a detects a real text change, and item 33 diffs tabular RoE specs
+    with no model call. For a prose algo spec (`corpus/out/<id>/spec.json` from `corpus convert`,
+    now honest about wire values after 26c), `watch.py` only marks it `stale` today.
+    Do this:
+    - `concord corpus watch --reconvert`, opt-in because it spends money. For each source that is
+      `changed` and has a prior `corpus/out/<id>/spec.json`:
+      - move that folder to `corpus/out/<id>/history/<old sha8>/`;
+      - run `convert_source` on the new copy (live, under `--max-input-tokens`, default 150k, as
+        item 26a);
+      - run `diff_specs(old, new)` (D9) and write `corpus/out/<id>/changes-<old8>-<new8>.html`
+        and `.json`.
+      Then link the page from `watch.html`, and record `breaking` and `additive` counts plus the
+      `usage.json` cost in `watch.json`.
+    - **Cost guard:** without `--reconvert`, behaviour is exactly today's (stale only). With it,
+      skip and report any source whose `corpus plan` estimate exceeds the cap. Never retry.
+    - **Noise guard:** two live runs on the same unchanged text can differ. Before trusting a diff,
+      replay the old run's recorded responses through the new code (`--replay` exists, item
+      25c), then diff old-replayed against new-live. Label any change whose only source is a
+      citation drift as `provenance` (D29), not breaking.
+    Acceptance:
+    - With `ReplayBackend` (no network or key in tests), a synthetic prose PDF v1 and v2, where v2
+      removes one strategy and adds a required parameter, gives `changed`, a reconvert, and a
+      changes page listing one breaking removal and one breaking new required parameter, with
+      counts in `watch.json`.
+    - Without `--reconvert`, nothing is converted.
+    - The cap skip is reported.
+    - Output is byte-identical over two runs. No new dependency.
 18. `blocked: hosting decision, after STATUS 2` Hosted spec portal with change-watch alerts (scope per D47: only sources whose terms allow publishing, plus customer-private workspaces) (needs hosting decision; after STATUS 2).
 
 ## Owner items
