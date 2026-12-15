@@ -48,7 +48,7 @@ from concord.site import write_site
 from concord.tables import audit_fields, audit_html, extract_fields, fields_json
 from concord.tables_spec import build_algo_spec
 from concord.verify import verify_spec
-from concord.watch import watch_sources
+from concord.watch import Reconvert, watch_sources
 
 
 def _is_html(path: str) -> bool:
@@ -212,6 +212,14 @@ def main(argv: list[str] | None = None) -> int:
     wt.add_argument("--sources", default=str(DEFAULT_SOURCES))
     wt.add_argument("--cache-dir", default=str(DEFAULT_CACHE))
     wt.add_argument("--out-dir", default=str(DEFAULT_OUT), help="where convert outputs are")
+    wt.add_argument(
+        "--reconvert",
+        action="store_true",
+        help="re-extract changed sources that have converted output, then diff (spends tokens)",
+    )
+    wt.add_argument("--max-input-tokens", type=int, default=150_000)
+    wt.add_argument("--fix-version", choices=["4.2", "4.4", "latest"], default="latest")
+    wt.add_argument("--dict-dir", help="directory holding the Orchestra dictionary files")
     cv = cosub.add_parser(
         "convert", help="extract, verify, lint and write every output for a source"
     )
@@ -362,8 +370,11 @@ def main(argv: list[str] | None = None) -> int:
         elif args.cmd == "corpus":
             if args.corpus_cmd == "convert":
                 backend = ReplayBackend(args.replay) if args.replay else AnthropicBackend()
-                if args.record:
-                    backend = RecordingBackend(backend, args.record)
+                record = args.record or (
+                    None if args.replay else Path(args.out_dir) / args.id / "responses"
+                )
+                if record:  # live runs are recorded, so change-watch can replay them later
+                    backend = RecordingBackend(backend, record)
                 done = convert_source(
                     args.id,
                     backend,
@@ -381,7 +392,20 @@ def main(argv: list[str] | None = None) -> int:
                 return 2 if done.review else 0
             sources = load_sources(args.sources)
             if args.corpus_cmd == "watch":
-                found = watch_sources(sources, args.cache_dir, args.ids, out_root=args.out_dir)
+                again = None
+                if args.reconvert:
+                    again = Reconvert(
+                        lambda sid: RecordingBackend(
+                            AnthropicBackend(), Path(args.out_dir) / sid / "responses"
+                        ),
+                        args.sources,
+                        args.max_input_tokens,
+                        args.fix_version,
+                        args.dict_dir,
+                    )
+                found = watch_sources(
+                    sources, args.cache_dir, args.ids, out_root=args.out_dir, reconvert=again
+                )
                 print("\n".join(r.to_text() for r in found))
                 tally = Counter(r.status for r in found)
                 print(", ".join(f"{n} {k}" for k, n in sorted(tally.items())))

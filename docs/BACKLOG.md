@@ -1089,7 +1089,7 @@ Every item must leave `uv run ruff check .`, `uv run ruff format --check .` and
     D45); a code with no section keeps the General tags plus the reworded review item. `Parameter.description`
     is now filled from the row. Cached Saxo: 20 strategies, 124 parameters (was 236), TWAP 10 (was 12),
     byte-identical over two runs. Tests in `tests/test_tables_spec.py`.
-18b. `todo` **Change-watch, part 2: when a prose spec changes, re-extract and report what breaks.**
+18b. `done 2026-12-15` **Change-watch, part 2: when a prose spec changes, re-extract and report what breaks.**
     (Sharpened 2026-12-15.) Item 18a detects a real text change, and item 33 diffs tabular RoE specs
     with no model call. For a prose algo spec (`corpus/out/<id>/spec.json` from `corpus convert`,
     now honest about wire values after 26c), `watch.py` only marks it `stale` today.
@@ -1117,6 +1117,8 @@ Every item must leave `uv run ruff check .`, `uv run ruff format --check .` and
     - Without `--reconvert`, nothing is converted.
     - The cap skip is reported.
     - Output is byte-identical over two runs. No new dependency.
+    Done (D51): `concord corpus watch --reconvert`. Follow-up: a live run on a source that really changed
+    (none has yet), and an alert text that quotes the breaking items.
 18. `blocked: hosting decision, after STATUS 2` Hosted spec portal with change-watch alerts (scope per D47: only sources whose terms allow publishing, plus customer-private workspaces) (needs hosting decision; after STATUS 2).
 
 ## Owner items
