@@ -15,9 +15,8 @@ responses by default.
 
 ## Needs owner
 
-12. **Merge PR #39 (`dev` → `main`) if the Worker could not (2026-12-15).** GitHub's merge endpoint answered
-    HTTP 500 three times on a clean, mergeable PR with CI green. *Recommended:* **Merge** it with a merge commit,
-    or leave it: the next Worker firing retries. *Blocks:* nothing; `dev` holds the work.
+12. ~~Merge PR #39.~~ *Resolved 2026-12-15:* GitHub's merge endpoint returned HTTP 500 three times on a clean
+    PR; a later attempt on the next head succeeded (merge commit `9f82c88`). Nothing to do.
 
 9. ~~Merge PR #22.~~ *Resolved 2026-11-30:* the owner said **Merge** in the Worker session; PR #22
    was merged with a merge commit (`2aa8afa`) after CI passed on its head (run #30). Until the owner
