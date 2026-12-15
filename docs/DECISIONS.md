@@ -681,3 +681,19 @@ strategies) as EXTRA: all 11 strategies matched (1 by partial name), 11 strategy
 descriptions), 4 of 49 guide parameters matched (the guide names UI labels such as Duration and Limit Price,
 the table names FIX fields), 45 unmatched, 4 disagreements (all the IWouldPrice description), output byte-
 identical over two runs. No new dependency.
+
+## D51 · 2026-12-15 · Change-watch part 2: opt-in re-extraction and a noise-guarded diff
+
+`concord corpus watch --reconvert` (`watch.Reconvert`, off by default; without it behaviour is part 1's) acts on a
+source that is `changed` and already has `corpus/out/<id>/spec.json`. **Cost guard:** if the `corpus plan`
+estimate exceeds `--max-input-tokens` (default 150,000) it is skipped and says so; a live run is never retried, and
+a failed one puts the old output back (nothing is lost). **Flow:** the old output moves to
+`corpus/out/<id>/history/<old sha8>/`; the new text is converted live (`convert_source`, which now accepts
+`document=` and `out_dir=`); the diff is `diff_specs` (D9) with provenance on, so citation drift shows as
+`provenance_changed`, cosmetic, never breaking (D29). **Noise guard:** live conversions are recorded to
+`corpus/out/<id>/responses` (the `corpus convert` default for non-replay runs); the old run's responses are
+replayed over the *old* document copy with the current code, and that replayed spec is the diff baseline, so
+the diff shows what the document changed rather than what a second model run varied. With no recorded
+responses the old `spec.json` is the baseline and the page says so. **Output:** `changes-<old8>-<new8>.html`
+and `.json` beside the spec, linked from `watch.html`; `watch.json` keeps `breaking`, `additive`, `cosmetic`,
+and tokens in and out. No new dependency.

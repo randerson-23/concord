@@ -63,8 +63,14 @@ def convert_source(
     fix_version: str = "latest",
     dict_dir: str | Path | None = None,
     max_input_tokens: int | None = None,
+    document: str | Path | None = None,
+    out_dir: str | Path | None = None,
 ) -> ConvertResult:
-    """Run extract, verify and lint on one cached source and write its outputs."""
+    """Run extract, verify and lint on one cached source and write its outputs.
+
+    ``document`` replaces the cached copy (change-watch replays an older version of a source),
+    and ``out_dir`` replaces ``<out_root>/<id>``.
+    """
     entries = [e for e in load_sources(sources) if e.get("id") == source_id]
     if not entries:
         raise CorpusError(f"unknown source id {source_id!r}; expected an id from {sources}")
@@ -74,7 +80,7 @@ def convert_source(
             f"{source_id}: use is {entry.get('use')!r} and kind {entry.get('kind')!r}; "
             "expected use: ok with kind pdf or html"
         )
-    path = doc_path(Path(cache_dir), entry)
+    path = Path(document) if document is not None else doc_path(Path(cache_dir), entry)
     if not path.is_file():
         raise CorpusError(f"{path}: not fetched; run `concord corpus fetch {source_id}` first")
     # Load the dictionaries first: a missing one should fail before any model call.
@@ -116,7 +122,7 @@ def convert_source(
                 {"page": None, "location": f.location, "reason": "lint_error", "detail": f.message}
             )
 
-    out = Path(out_root) / source_id
+    out = Path(out_dir) if out_dir is not None else Path(out_root) / source_id
     _write(out / "spec.json", spec.model_dump_json(indent=2, exclude_none=True) + "\n")
     _write(out / "strategies.xml", write_fixatdl(spec))
     _write(out / "orchestra.xml", write_orchestra(spec).xml)

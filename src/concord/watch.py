@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import shutil
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -20,12 +21,39 @@ from pathlib import Path
 from typing import Any
 
 from concord import corpus
-from concord.corpus import FETCHABLE_KINDS, _check, _select, doc_path, text_signature
+from concord.corpus import (
+    FETCHABLE_KINDS,
+    _check,
+    _select,
+    doc_path,
+    plan_sources,
+    text_signature,
+)
+from concord.diff import diff_specs
+from concord.extract import Backend, ReplayBackend
+from concord.ir import AlgoSpec
 from concord.pdf import PdfError
+from concord.pipeline import convert_source
 from concord.roe_diff import changes_html, diff_pdfs
 
 DEFAULT_OUT = Path("corpus/out")
 GONE = (404, 410)
+
+
+@dataclass(frozen=True)
+class Reconvert:
+    """Opt-in settings for re-extracting a changed source (item 18b); spends tokens.
+
+    ``backend_factory(source_id)`` returns the live backend for the new text. The noise guard
+    replays the old run's recorded responses with ``replay_factory``.
+    """
+
+    backend_factory: Callable[[str], Backend]
+    sources: str | Path
+    max_input_tokens: int = 150_000
+    fix_version: str = "latest"
+    dict_dir: str | Path | None = None
+    replay_factory: Callable[[Path], Backend] = ReplayBackend
 
 
 @dataclass(frozen=True)
@@ -80,6 +108,121 @@ def _changes_page(
     event["breaking"] = breaking
 
 
+def _reconvert(
+    entry: dict[str, Any],
+    cfg: Reconvert,
+    cache: Path,
+    out_root: Path,
+    old_copy: Path,
+    shas: tuple[str, str],
+    info: dict[str, Any],
+    event: dict[str, Any],
+) -> str:
+    """Move the old output to history, convert the new text, diff, write the changes page."""
+    sid = entry["id"]
+    out = out_root / sid
+    old8, new8 = shas[0][:8], shas[1][:8]
+    hist = out / "history" / old8
+    if hist.exists():
+        return "reconvert skipped: history already holds this version"
+    hist.mkdir(parents=True)
+    for child in sorted(out.iterdir()):
+        if child.name != "history":
+            shutil.move(str(child), str(hist / child.name))
+    common: dict[str, Any] = {
+        "sources": cfg.sources,
+        "cache_dir": cache,
+        "out_root": out_root,
+        "fix_version": cfg.fix_version,
+        "dict_dir": cfg.dict_dir,
+    }
+    old_spec = AlgoSpec.model_validate_json((hist / "spec.json").read_text(encoding="utf-8"))
+    note = "old output (no recorded responses to replay)"
+    if (hist / "responses").is_dir() and old_copy.is_file():
+        # Noise guard: re-read the old text with the new code from the recorded responses, so the
+        # diff shows what the document changed, not what a second live run varied.
+        replay = convert_source(
+            sid,
+            cfg.replay_factory(hist / "responses"),
+            document=old_copy,
+            out_dir=hist / "replayed",
+            **common,
+        )
+        old_spec = AlgoSpec.model_validate_json(
+            (replay.out_dir / "spec.json").read_text(encoding="utf-8")
+        )
+        note = "old responses replayed through the current code"
+    done = convert_source(
+        sid, cfg.backend_factory(sid), max_input_tokens=cfg.max_input_tokens, **common
+    )
+    new_spec = AlgoSpec.model_validate_json((done.out_dir / "spec.json").read_text("utf-8"))
+    report = diff_specs(old_spec, new_spec, provenance=True)
+    stem = f"changes-{old8}-{new8}"
+    title = f"{sid}: what changed ({note})"
+    (out / f"{stem}.html").write_text(changes_html(report, title), encoding="utf-8")
+    (out / f"{stem}.json").write_text(report.to_json() + "\n", encoding="utf-8")
+    total = (
+        json.loads((out / "usage.json").read_text(encoding="utf-8")).get("total", {})
+        if (out / "usage.json").is_file()
+        else {}
+    )
+    counts = {s: len(report.by_severity(s)) for s in ("breaking", "additive", "cosmetic")}
+    info["changes_page"] = os.path.relpath(out / f"{stem}.html", cache).replace(os.sep, "/")
+    info.update(counts)
+    info["reconvert"] = {
+        "input_tokens": total.get("total_input", 0),
+        "output_tokens": total.get("output_tokens", 0),
+        "review_items": len(done.review),
+        "baseline": note,
+    }
+    event.update(counts)
+    event["reconverted"] = True
+    return f"reconverted: {counts['breaking']} breaking, {counts['additive']} additive"
+
+
+def _restore(out: Path, old8: str) -> None:
+    """Put the previous output back after a failed conversion, so spec.json is never lost."""
+    hist = out / "history" / old8
+    if not hist.is_dir():
+        return
+    for child in list(out.iterdir()):
+        if child.name != "history":
+            shutil.rmtree(child) if child.is_dir() else child.unlink()
+    for child in list(hist.iterdir()):
+        shutil.move(str(child), str(out / child.name))
+    hist.rmdir()
+    if not any((out / "history").iterdir()):
+        (out / "history").rmdir()
+
+
+def _maybe_reconvert(
+    entry: dict[str, Any],
+    cfg: Reconvert,
+    cache: Path,
+    out_root: Path,
+    target: Path,
+    shas: tuple[str, str],
+    info: dict[str, Any],
+    event: dict[str, Any],
+) -> str:
+    """Cost guard first, then the conversion; any failure is reported once and never retried."""
+    rows = plan_sources([entry], cache)
+    estimate = rows[0].tokens if rows else 0
+    if estimate > cfg.max_input_tokens:
+        event["reconverted"] = False
+        return (
+            f"reconvert skipped: about {estimate} input tokens, "
+            f"over the cap of {cfg.max_input_tokens}"
+        )
+    old_copy = target.parent / "history" / f"{shas[0]}{target.suffix}"
+    try:
+        return _reconvert(entry, cfg, cache, out_root, old_copy, shas, info, event)
+    except Exception as exc:  # a failed live run must not stop the other sources
+        _restore(out_root / entry["id"], shas[0][:8])
+        event["reconverted"] = False
+        return f"reconvert failed: {type(exc).__name__}: {exc}"
+
+
 def _state_entry(state: dict[str, Any], sid: str) -> dict[str, Any]:
     return state["sources"].setdefault(sid, {})
 
@@ -91,6 +234,7 @@ def watch_sources(
     *,
     out_root: str | Path = DEFAULT_OUT,
     now: Callable[[], str] = _now,
+    reconvert: Reconvert | None = None,
 ) -> list[WatchResult]:
     """Check every eligible cached source once and update ``watch.json`` and ``watch.html``."""
     cache, out_root = Path(cache), Path(out_root)
@@ -164,6 +308,15 @@ def watch_sources(
                 if outcome == "changed" and entry["kind"] == "pdf" and event is not None:
                     old_copy = target.parent / "history" / f"{old_sha}{target.suffix}"
                     _changes_page(sid, target, old_copy, (old_sha, new_sha), info, event)
+                if (
+                    outcome == "changed"
+                    and reconvert is not None
+                    and event is not None
+                    and (out_root / sid / "spec.json").is_file()
+                ):
+                    detail = _maybe_reconvert(
+                        entry, reconvert, cache, out_root, target, (old_sha, new_sha), info, event
+                    )
             elif validators:  # same bytes: keep the freshest validators
                 corpus._write_meta(
                     target.parent, entry, body, meta.get("fetched_at", at), validators

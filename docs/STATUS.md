@@ -6,13 +6,18 @@
 
 ## Last run
 
-**2026-12-14 (daily firing) — merge two documents (backlog 26d, D50).** Worker added `concord merge BASE
-EXTRA --out DIR`: the table spec stays the authority on wire values and tags, the prose guide fills labels,
-descriptions and bounds (each fact cited to both documents), and every disagreement or unmatched item becomes a
-review item. On Saxo, all 11 guide strategies matched the 20 table strategies, but only 4 of 49 guide parameters
-matched, because the guide names UI labels, not FIX fields. No live model call, no new dependency. Next: 18b.
+**2026-12-15 (daily firing) — change-watch part 2 (backlog 18b, D51).** Worker added `concord corpus watch
+--reconvert`: when a prose spec's text really changes, it re-extracts (live, capped at 150k input tokens, never
+retried), replays the old run's recorded responses as the baseline so model noise is not reported, and writes a
+changes page and JSON with breaking and additive counts. Without the flag nothing is converted. Tested with
+recorded responses only: no live call, no new cost, no new dependency. Live `corpus convert` now records its
+responses by default.
 
 ## Needs owner
+
+12. **Merge PR #39 (`dev` → `main`) if the Worker could not (2026-12-15).** GitHub's merge endpoint answered
+    HTTP 500 three times on a clean, mergeable PR with CI green. *Recommended:* **Merge** it with a merge commit,
+    or leave it: the next Worker firing retries. *Blocks:* nothing; `dev` holds the work.
 
 9. ~~Merge PR #22.~~ *Resolved 2026-11-30:* the owner said **Merge** in the Worker session; PR #22
    was merged with a merge commit (`2aa8afa`) after CI passed on its head (run #30). Until the owner
