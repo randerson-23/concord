@@ -13,7 +13,7 @@ import html
 from dataclasses import dataclass, field
 
 from concord.extract import ReviewItem
-from concord.ir import AlgoSpec, Citation, Parameter, Strategy
+from concord.ir import AlgoSpec, Citation, EnumValue, Parameter, Strategy
 from concord.tables_spec import _forms, _norm
 
 
@@ -42,6 +42,8 @@ class MergeReport:
         return (
             f"{self.count('matched')} matched, {self.count('filled')} filled, "
             f"{self.count('disagreement')} disagreements, {self.count('unmatched')} unmatched"
+            + (f", {self.count('suggested')} suggested" if self.count("suggested") else "")
+            + (f", {self.count('dropped')} suggestions dropped" if self.count("dropped") else "")
         )
 
     def to_dict(self) -> dict[str, object]:
@@ -50,6 +52,8 @@ class MergeReport:
             "filled": self.count("filled"),
             "disagreements": self.count("disagreement"),
             "unmatched": self.count("unmatched"),
+            "suggested": self.count("suggested"),
+            "dropped": self.count("dropped"),
             "entries": [e.to_dict() for e in self.entries],
         }
 
@@ -59,6 +63,8 @@ class MergeResult:
     spec: AlgoSpec
     review: list[ReviewItem]
     report: MergeReport
+    # EXTRA parameters with no match, by BASE strategy name: what ``--suggest`` offers to a model.
+    leftovers: dict[str, list[Parameter]] = field(default_factory=dict)
 
 
 def _forms_of(s: Strategy) -> set[str]:
@@ -131,6 +137,7 @@ def merge_specs(base: AlgoSpec, extra: AlgoSpec) -> MergeResult:
     merged.sources = [*merged.sources, *[s for s in extra.sources if s not in merged.sources]]
     review: list[ReviewItem] = []
     report = MergeReport()
+    leftovers: dict[str, list[Parameter]] = {}
 
     def disagree(loc: str, what: str, old: object, new: object, b: list, e: list) -> None:
         detail = f"{what}: BASE says {old!r}, EXTRA says {new!r}; BASE kept"
@@ -161,16 +168,16 @@ def merge_specs(base: AlgoSpec, extra: AlgoSpec) -> MergeResult:
                 disagree(loc, attr, bv, ev, b.citations, e.citations)
         if touched:
             b.citations = _add(b.citations, e.citations)
-        _merge_parameters(b, e, loc, review, report, disagree, filled)
+        _merge_parameters(b, e, loc, review, report, disagree, filled, leftovers)
     for e in unmatched:
         loc = f"Strategy[@name='{e.name}']"
         detail = "EXTRA strategy has no match in BASE; not added"
         review.append(ReviewItem(None, loc, "merge_unmatched", detail, _quotes(e.citations)))
         report.entries.append(Entry("unmatched", loc, detail))
-    return MergeResult(merged, review, report)
+    return MergeResult(merged, review, report, leftovers)
 
 
-def _merge_parameters(b, e, sloc, review, report, disagree, filled) -> None:
+def _merge_parameters(b, e, sloc, review, report, disagree, filled, leftovers) -> None:
     for ep in e.parameters:
         loc = f"{sloc}/Parameter[@name='{ep.name}']"
         bp = _match_parameter(b, ep)
@@ -178,36 +185,51 @@ def _merge_parameters(b, e, sloc, review, report, disagree, filled) -> None:
             detail = "EXTRA parameter has no match in the BASE strategy; not added"
             review.append(ReviewItem(None, loc, "merge_unmatched", detail, _quotes(ep.citations)))
             report.entries.append(Entry("unmatched", loc, detail))
+            leftovers.setdefault(b.name, []).append(ep)
             continue
         ploc = f"{sloc}/Parameter[@name='{bp.name}']"
         report.entries.append(Entry("matched", ploc, f"EXTRA {ep.name!r} matched"))
-        touched = False
-        for attr in ("description", "min_value", "max_value", "fix_tag"):
-            bv, ev = getattr(bp, attr), getattr(ep, attr)
-            if ev is None or ev == bv:
-                continue
-            if bv is None:
-                setattr(bp, attr, ev)
-                filled(ploc, attr, ev)
-                touched = True
-            else:
-                disagree(ploc, attr, bv, ev, bp.citations, ep.citations)
-        for ev_enum in ep.enum_values:
-            be = bp.enum_by_wire(ev_enum.wire_value)
-            eloc = f"{ploc}/EnumValue[@wireValue='{ev_enum.wire_value}']"
-            if be is None:
-                detail = "EXTRA enum value is not in the BASE parameter; not added"
-                q = _quotes(ev_enum.citations)
-                review.append(ReviewItem(None, eloc, "merge_unmatched", detail, q))
-                report.entries.append(Entry("unmatched", eloc, detail))
-            elif ev_enum.label and be.label is None:
-                be.label = ev_enum.label
-                be.citations = _add(be.citations, ev_enum.citations)
-                filled(eloc, "label", ev_enum.label)
-            elif ev_enum.label and be.label != ev_enum.label:
-                disagree(eloc, "label", be.label, ev_enum.label, be.citations, ev_enum.citations)
-        if touched:
-            bp.citations = _add(bp.citations, ep.citations)
+
+        def unmatched_enum(eloc: str, enum: EnumValue) -> None:
+            detail = "EXTRA enum value is not in the BASE parameter; not added"
+            review.append(
+                ReviewItem(None, eloc, "merge_unmatched", detail, _quotes(enum.citations))
+            )
+            report.entries.append(Entry("unmatched", eloc, detail))
+
+        fill_parameter(bp, ep, ploc, disagree, filled, unmatched_enum)
+
+
+def fill_parameter(bp, ep, ploc, disagree, filled, unmatched_enum=lambda loc, enum: None) -> None:
+    """Fill what BASE parameter ``bp`` lacks from EXTRA's ``ep``; both citations are kept.
+
+    Shared by the merge and by an accepted suggestion (D52). A value both sides state and that
+    differs goes to ``disagree``; BASE is kept.
+    """
+    touched = False
+    for attr in ("description", "min_value", "max_value", "fix_tag"):
+        bv, ev = getattr(bp, attr), getattr(ep, attr)
+        if ev is None or ev == bv:
+            continue
+        if bv is None:
+            setattr(bp, attr, ev)
+            filled(ploc, attr, ev)
+            touched = True
+        else:
+            disagree(ploc, attr, bv, ev, bp.citations, ep.citations)
+    for ev_enum in ep.enum_values:
+        be = bp.enum_by_wire(ev_enum.wire_value)
+        eloc = f"{ploc}/EnumValue[@wireValue='{ev_enum.wire_value}']"
+        if be is None:
+            unmatched_enum(eloc, ev_enum)
+        elif ev_enum.label and be.label is None:
+            be.label = ev_enum.label
+            be.citations = _add(be.citations, ev_enum.citations)
+            filled(eloc, "label", ev_enum.label)
+        elif ev_enum.label and be.label != ev_enum.label:
+            disagree(eloc, "label", be.label, ev_enum.label, be.citations, ev_enum.citations)
+    if touched:
+        bp.citations = _add(bp.citations, ep.citations)
 
 
 _CSS = (
@@ -223,6 +245,8 @@ def render_report(result: MergeResult) -> str:
     r = result.report
     h = ["<h1>Merge report</h1>", f"<p>{html.escape(r.summary())}.</p>"]
     for kind, title in (
+        ("suggested", "Suggested pairs (a person confirms each)"),
+        ("dropped", "Suggestions dropped by the guards"),
         ("disagreement", "Disagreements (BASE kept)"),
         ("unmatched", "Unmatched EXTRA items (not added)"),
         ("filled", "Filled from EXTRA"),

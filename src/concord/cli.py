@@ -274,6 +274,14 @@ def main(argv: list[str] | None = None) -> int:
     mg.add_argument("base", help="spec with wire values and tags: the authority")
     mg.add_argument("extra", help="spec that fills labels, descriptions and bounds")
     mg.add_argument("--out", required=True, help="folder for spec.json, review.json, report")
+    mg.add_argument(
+        "--suggest",
+        action="store_true",
+        help="ask a model to pair unmatched labels with BASE tags; a person confirms each",
+    )
+    mg.add_argument("--replay", metavar="DIR", help="with --suggest: recorded responses, no API")
+    mg.add_argument("--record", metavar="DIR", help="with --suggest: save raw responses")
+    mg.add_argument("--max-input-tokens", type=int, default=150_000)
     td = sub.add_parser("tables-diff", help="diff the rules of engagement of two PDF versions")
     td.add_argument("old")
     td.add_argument("new")
@@ -311,6 +319,19 @@ def main(argv: list[str] | None = None) -> int:
             from concord.merge import merge_specs, render_report
 
             result = merge_specs(_load(args.base), _load(args.extra))
+            if args.suggest:
+                from concord.merge_suggest import suggest_pairs
+
+                backend = ReplayBackend(args.replay) if args.replay else AnthropicBackend()
+                if args.record:
+                    backend = RecordingBackend(backend, args.record)
+                stats = suggest_pairs(result, backend, max_input_tokens=args.max_input_tokens)
+                print(
+                    f"suggest: {stats.calls} calls, input {stats.usage.total_input}, "
+                    f"output {stats.usage.output_tokens}, {stats.kept} kept, "
+                    f"{stats.dropped} dropped" + (f"; {stats.stopped}" if stats.stopped else ""),
+                    file=sys.stderr,
+                )
             out = Path(args.out)
             out.mkdir(parents=True, exist_ok=True)
             (out / "spec.json").write_text(result.spec.model_dump_json(indent=2, exclude_none=True))

@@ -561,6 +561,43 @@ Every item must leave `uv run ruff check .`, `uv run ruff format --check .` and
     `tests/test_mcp_library.py` (three synthetic providers: name and tag search, tag disagreement,
     skipped file, `../` provider refused, no library, determinism, a symlink out skipped, stdio smoke
     test) and the 17a smoke test now expects eight tools. No new dependency.
+39. `done 2026-12-16` **Suggest label-to-tag matches in a merge, and a person confirms them on the review screen.**
+    (Added 2026-12-16.) D50: merging the Saxo guide into the Saxo table spec matched all 11 strategies
+    but only 4 of 49 parameters. The guide uses screen labels ("Duration", "Limit Price", "Would
+    Price"), and the table uses FIX field names (12103 AlgoStartTime, 12104 AlgoEndTime, 12100
+    IWouldPrice). Today those 45 rows are `merge_unmatched` items a reviewer must pair by hand,
+    with no help. Pairing UI labels with FIX fields is the step a trader-facing spec needs, and it
+    is where Concord saves an FIX engineer the most time.
+    Do this:
+    - `concord merge ... --suggest` makes one model call per matched strategy (the existing
+      `AnthropicBackend`, `CONCORD_ANTHROPIC_API_KEY`, capped through `--max-input-tokens`). Send
+      the strategy's unmatched EXTRA parameters (label, description, quote) and its BASE
+      parameters (tag, name, description). Ask for pairs with a one-line reason and a
+      confidence, and allow "no match".
+    - Never auto-apply. Each suggestion becomes a `merge_suggested` review card that shows both
+      quotes, the reason and the confidence. **Accept** applies it as a normal D50 fill, with
+      EXTRA's citation, through the existing `decisions.json` and `--apply-decisions` (D31).
+      **Reject** leaves the row unmatched.
+    - **Deterministic guards:** drop a suggestion that names a tag not in BASE's strategy, that
+      pairs two EXTRA rows to one tag, or that pairs incompatible types (a Price label to an
+      Int field). Record each dropped suggestion in `merge-report.html`.
+    - Record the model responses (`--record`) so tests replay them. Without `--suggest`, behaviour
+      is unchanged.
+    Acceptance:
+    - Replay test on synthetic BASE and EXTRA specs, written by the test, with recorded responses:
+      a good pair becomes a card, accepting it fills the parameter with both citations, rejecting
+      it keeps the row unmatched, and the three guard cases are dropped and reported.
+    - No network in tests. Output is byte-identical over two runs.
+    - Local check (not a test): run it live once on Saxo. Record in DECISIONS how many suggestions,
+      how many the PM accepts in spot-check, the tokens and the cost.
+    No new dependency.
+    Done (D52): `concord merge --suggest`. Live on Saxo: 29 suggestions kept, 6 dropped, about $0.13.
+    Follow-up: the review page shows no source text for a merged folder (it has two sources), so a
+    reviewer sees both quotes on the card only; a two-source page loader would help.
+40. `todo` (next) **Saxo demo bundle**: one command rebuilds, offline from the cache and the recorded
+    responses, the Saxo end-to-end story: table spec, guide extraction, merge with suggestions,
+    FIXatdl, Orchestra, site and review screen, plus a one-page `docs/demo.md` walkthrough. This is
+    the first design-partner conversation's material (D47: Saxo's terms allow it). Sharpen after 39.
 17. `blocked: needs hosting (item 18)` MCP server, later parts: write-side tools (convert, review decisions) once hosted (18).
 18a. `done 2026-11-30` **Change-watch, part 1: `concord corpus watch` finds which public specs changed.**
     (Added 2026-11-30.) 17b is done and `main` is current: D35 lets the Worker merge. The rest of
