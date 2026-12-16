@@ -561,7 +561,7 @@ Every item must leave `uv run ruff check .`, `uv run ruff format --check .` and
     `tests/test_mcp_library.py` (three synthetic providers: name and tag search, tag disagreement,
     skipped file, `../` provider refused, no library, determinism, a symlink out skipped, stdio smoke
     test) and the 17a smoke test now expects eight tools. No new dependency.
-39. `todo` **Suggest label-to-tag matches in a merge, and a person confirms them on the review screen.**
+39. `done 2026-12-16` **Suggest label-to-tag matches in a merge, and a person confirms them on the review screen.**
     (Added 2026-12-16.) D50: merging the Saxo guide into the Saxo table spec matched all 11 strategies
     but only 4 of 49 parameters. The guide uses screen labels ("Duration", "Limit Price", "Would
     Price"), and the table uses FIX field names (12103 AlgoStartTime, 12104 AlgoEndTime, 12100
@@ -591,6 +591,9 @@ Every item must leave `uv run ruff check .`, `uv run ruff format --check .` and
     - Local check (not a test): run it live once on Saxo. Record in DECISIONS how many suggestions,
       how many the PM accepts in spot-check, the tokens and the cost.
     No new dependency.
+    Done (D52): `concord merge --suggest`. Live on Saxo: 29 suggestions kept, 6 dropped, about $0.13.
+    Follow-up: the review page shows no source text for a merged folder (it has two sources), so a
+    reviewer sees both quotes on the card only; a two-source page loader would help.
 40. `todo` (next) **Saxo demo bundle**: one command rebuilds, offline from the cache and the recorded
     responses, the Saxo end-to-end story: table spec, guide extraction, merge with suggestions,
     FIXatdl, Orchestra, site and review screen, plus a one-page `docs/demo.md` walkthrough. This is

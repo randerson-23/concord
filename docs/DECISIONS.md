@@ -697,3 +697,23 @@ the diff shows what the document changed rather than what a second model run var
 responses the old `spec.json` is the baseline and the page says so. **Output:** `changes-<old8>-<new8>.html`
 and `.json` beside the spec, linked from `watch.html`; `watch.json` keeps `breaking`, `additive`, `cosmetic`,
 and tokens in and out. No new dependency.
+
+## D52 · 2026-12-16 · Model-suggested label-to-tag pairs in a merge: a person always confirms
+
+`concord merge BASE EXTRA --suggest [--replay DIR | --record DIR] [--max-input-tokens N]` (`concord.merge_suggest`)
+makes one model call per matched strategy that has unmatched EXTRA parameters (the existing backend, key and
+cap; the user prompt's first line is `PAGE n`, so recording and replay work unchanged). The model sees BASE
+parameters (tag, name, description) and EXTRA parameters (label, description, quote) and answers with pairs, a
+reason and a confidence; an empty list is allowed. **Never auto-applied:** each surviving pair becomes a
+`merge_suggested` review card at BASE's parameter, carrying both quotes and EXTRA's parameter as its `fact`,
+replacing that row's `merge_unmatched` item. **Guards (deterministic, each drop reported in `merge-report.html`):**
+a tag not in BASE's strategy; an EXTRA row that was not offered; two EXTRA rows for one tag (both dropped); and
+types that make different claims (integer, decimal, time, boolean; a String claims nothing, so EXTRA's default
+type never blocks). **Decisions:** Accept (in `decisions.json`, applied with `review --apply-decisions`) fills
+BASE's parameter by the D50 rule (`merge.fill_parameter`), keeps both sources' citations and records a `Review`;
+Reject leaves BASE untouched; Correct is refused with a reason. Without `--suggest` nothing changes.
+**Local check (2026-12-16, not a test):** Saxo tag-page spec as BASE, guide (D49 replay) as EXTRA, live with Opus
+5.5: 11 calls, 14,699 input and 3,623 output tokens, about $0.13 at $4 / $20 per million; 29 suggestions kept, 6
+dropped, 16 EXTRA rows still unmatched. Spot-check by the Worker: 27 of 29 look right (Duration to TimeInForce
+59, StartTime to 12103, EndTime to 12104, InOpenAuction to 12106, InCloseAuction to 12107, across strategies);
+2 would be rejected (Urgency to 848 TargetStrategyParameters, a generic container). No new dependency.

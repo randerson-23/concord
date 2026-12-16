@@ -144,6 +144,48 @@ def _depth(location: str) -> int:
     return len(_SEG.findall(location)) + (1 if _EDIT.search(location) else 0)
 
 
+def _apply_suggestion(
+    out: AlgoSpec,
+    result: ApplyResult,
+    cid: str,
+    item: dict[str, Any],
+    d: dict[str, Any],
+) -> None:
+    """A model-suggested pairing (D52). Reject leaves BASE as it is; Accept fills BASE's parameter
+    from EXTRA's, keeping both citations, and records who confirmed it. Correct is not offered."""
+    loc = item.get("location", "")
+
+    def fail(reason: str) -> None:
+        result.unapplied.append({"card_id": cid, "location": loc, "reason": reason})
+
+    if d["decision"] == "reject":
+        result.applied.append({"card_id": cid, "decision": "reject", "location": loc})
+        return
+    if d["decision"] != "accept":
+        return fail("a suggested pairing can be accepted or rejected, not corrected")
+    try:
+        _, param, _ = _find(out, loc)
+        extra = Parameter.model_validate(item["fact"])
+    except (LookupError, KeyError, ValidationError, ValueError) as exc:
+        return fail(
+            f"suggestion cannot be applied: {str(exc).splitlines()[0] if str(exc) else exc}"
+        )
+    if param is None:
+        return fail("suggestion cannot be applied: not a parameter")
+    from concord.merge import fill_parameter
+
+    skip = (lambda *a: None, lambda *a: None)  # a differing value keeps BASE; nothing to record
+    fill_parameter(param, extra, loc, *skip)
+    param.review = Review(
+        decision="accepted",
+        reviewer=d["reviewer"],
+        at=date.fromisoformat(str(d["at"])[:10]),
+        note=d.get("note") or f"paired with EXTRA {extra.name!r}",
+        card_id=cid,
+    )
+    result.applied.append({"card_id": cid, "decision": "accept", "location": loc})
+
+
 def apply_decisions(
     spec: AlgoSpec, items: list[dict[str, Any]], decisions: dict[str, dict[str, Any]]
 ) -> ApplyResult:
@@ -161,6 +203,9 @@ def apply_decisions(
         if d is None:
             if by_id[cid].get("reason") != "lint_warning":  # warnings never block
                 result.open_cards.append(cid)
+            continue
+        if by_id[cid].get("reason") == "merge_suggested":
+            _apply_suggestion(out, result, cid, by_id[cid], d)
             continue
         try:
             strategy, param, enum = _find(out, loc)

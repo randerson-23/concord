@@ -6,12 +6,11 @@
 
 ## Last run
 
-**2026-12-15 (daily firing) — change-watch part 2 (backlog 18b, D51).** Worker added `concord corpus watch
---reconvert`: when a prose spec's text really changes, it re-extracts (live, capped at 150k input tokens, never
-retried), replays the old run's recorded responses as the baseline so model noise is not reported, and writes a
-changes page and JSON with breaking and additive counts. Without the flag nothing is converted. Tested with
-recorded responses only: no live call, no new cost, no new dependency. Live `corpus convert` now records its
-responses by default.
+**2026-12-16 (daily firing) — suggested pairs in a merge (backlog 39, D52).** Worker added `concord merge --suggest`:
+a model pairs the guide's screen labels (Duration, StartTime) with the table's FIX fields, guards drop bad pairs, and
+every survivor is a review card a person accepts or rejects. Live on Saxo: 29 suggestions (27 look right by
+spot-check), 6 dropped, 14.7k input and 3.6k output tokens, about $0.13. Accepting fills the field with both
+documents' citations; rejecting changes nothing. No new dependency. Next: 40, the Saxo demo bundle.
 
 ## Needs owner
 
