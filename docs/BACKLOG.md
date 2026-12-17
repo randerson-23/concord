@@ -594,7 +594,7 @@ Every item must leave `uv run ruff check .`, `uv run ruff format --check .` and
     Done (D52): `concord merge --suggest`. Live on Saxo: 29 suggestions kept, 6 dropped, about $0.13.
     Follow-up: the review page shows no source text for a merged folder (it has two sources), so a
     reviewer sees both quotes on the card only; a two-source page loader would help.
-40. `todo` **Saxo demo bundle: `concord demo saxo --out DIR` rebuilds the whole story offline in one
+40. `done 2026-12-17` **Saxo demo bundle: `concord demo saxo --out DIR` rebuilds the whole story offline in one
     command.** (Sharpened 2026-12-17.) Items 32, 36–37, 26b–26d and 39 each work on Saxo, but
     showing them means 6–8 commands and knowing where the cache and the recorded responses live. A
     first design-partner conversation needs one folder to open, plus a page that says what to look
@@ -627,6 +627,15 @@ Every item must leave `uv run ruff check .`, `uv run ruff format --check .` and
     - Local check (not a test): run it on the real cache and record the landing-page numbers in
       DECISIONS.
     No new dependency.
+    Done (D53): `concord demo saxo`. Follow-ups: 41 (table spec takes a standard tag's type from the FIX
+    dictionary when the table states none: it would clear the 19 lint findings the demo shows) and a
+    `--fetch` check on a clean machine.
+41. `todo` **Table spec: a standard tag with no stated type takes its type from the FIX dictionary.**
+    (Added 2026-12-17.) The demo's lint shows 19 findings, all tag 775 BookingType: Saxo's table gives no
+    type, `build_algo_spec` defaults to String, the dictionary says int. For a tag the FIX dictionary
+    defines, use its type (cited to the dictionary version) when the table states none, and keep String for
+    custom tags. Acceptance: a test with a synthetic dictionary and table; the demo's lint count drops to 0
+    for 775; a stated type still wins; output is byte-identical. No new dependency.
 17. `blocked: needs hosting (item 18)` MCP server, later parts: write-side tools (convert, review decisions) once hosted (18).
 18a. `done 2026-11-30` **Change-watch, part 1: `concord corpus watch` finds which public specs changed.**
     (Added 2026-11-30.) 17b is done and `main` is current: D35 lets the Worker merge. The rest of

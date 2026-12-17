@@ -270,6 +270,17 @@ def main(argv: list[str] | None = None) -> int:
     tb.add_argument(
         "--site", metavar="DIR", help="also write browsable pages (needs --to orchestra)"
     )
+    dm = sub.add_parser("demo", help="rebuild a worked end-to-end example offline")
+    dm.add_argument("which", choices=["saxo"])
+    dm.add_argument("--out", required=True, help="folder to write; open index.html")
+    dm.add_argument("--cache-dir", default=str(DEFAULT_CACHE))
+    dm.add_argument("--sources", default=str(DEFAULT_SOURCES))
+    dm.add_argument(
+        "--decisions", default="docs/demo/saxo-decisions.json", help="recorded human decisions"
+    )
+    dm.add_argument(
+        "--fetch", action="store_true", help="first fetch the two public pages (never a model)"
+    )
     mg = sub.add_parser("merge", help="merge a prose guide (EXTRA) into a table spec (BASE)")
     mg.add_argument("base", help="spec with wire values and tags: the authority")
     mg.add_argument("extra", help="spec that fills labels, descriptions and bounds")
@@ -315,6 +326,27 @@ def main(argv: list[str] | None = None) -> int:
             print(json.dumps(AlgoSpec.model_json_schema(), indent=2))
         elif args.cmd == "inspect":
             print(_inspect(_load(args.file)))
+        elif args.cmd == "demo":
+            from concord.demo import DemoMissing, build_demo, default_inputs
+
+            if args.fetch:
+                got = fetch_sources(
+                    load_sources(args.sources),
+                    args.cache_dir,
+                    ["saxo-algo-order-fix-tags", "saxotraderpro-algoguide"],
+                )
+                print("\n".join(r.to_text() for r in got))
+            try:
+                facts = build_demo(
+                    args.out, default_inputs(Path(args.cache_dir), Path(args.decisions))
+                )
+            except DemoMissing as exc:
+                print(f"error: {exc}", file=sys.stderr)
+                return 2
+            print(
+                f"wrote {args.out}/index.html ({facts['table_strategies']} strategies, "
+                f"{facts['suggested']} suggestions, {facts['accepted']} accepted)"
+            )
         elif args.cmd == "merge":
             from concord.merge import merge_specs, render_report
 

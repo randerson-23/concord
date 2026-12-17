@@ -717,3 +717,19 @@ Reject leaves BASE untouched; Correct is refused with a reason. Without `--sugge
 dropped, 16 EXTRA rows still unmatched. Spot-check by the Worker: 27 of 29 look right (Duration to TimeInForce
 59, StartTime to 12103, EndTime to 12104, InOpenAuction to 12106, InCloseAuction to 12107, across strategies);
 2 would be rejected (Urgency to 848 TargetStrategyParameters, a generic container). No new dependency.
+
+## D53 · 2026-12-17 · `concord demo saxo`: the whole Saxo story, rebuilt offline from recordings
+
+`concord demo saxo --out DIR [--cache-dir] [--decisions] [--fetch]` (`concord.demo`) rebuilds, inside the D43
+no-network guard and with no key: tag page to table spec; guide to spec by replay of the D48/D49 responses; merge
+(D50) with replayed suggestions (D52); a recorded `decisions.json` (card ids only, committed at
+`docs/demo/saxo-decisions.json`; it accepts 3 suggestions) applied with the D31 machinery; then FIXatdl,
+Orchestra, site, review page, merge report, `lint.txt`, `demo.json` and a landing page `index.html` that links
+each step with its numbers. The documents and recordings stay in the git-ignored cache (hard rule 2); the
+newest `run-*` of the guide with `responses/` and `suggest-responses/` is used. Missing inputs exit 2 and print
+the exact commands (`corpus fetch`, the live runs with `--record`); `--fetch` fetches the two public pages
+only. `docs/demo.md` is the walkthrough. **Local numbers (2026-12-17):** 20 strategies, 124 parameters from the
+tag page; 11 guide strategies, 97 of 97 citations verified; 15 matches; 29 suggestions, 6 dropped, 3 accepted,
+47 cards open; 285 of 285 facts cited or human-verified; lint 19 errors (all tag 775 BookingType typed String
+by default, item 41); live cost behind the recordings 89,059 input and 17,528 output tokens, about $0.71.
+Output is byte-identical over two runs. No new dependency.
