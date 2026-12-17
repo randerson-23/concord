@@ -594,10 +594,48 @@ Every item must leave `uv run ruff check .`, `uv run ruff format --check .` and
     Done (D52): `concord merge --suggest`. Live on Saxo: 29 suggestions kept, 6 dropped, about $0.13.
     Follow-up: the review page shows no source text for a merged folder (it has two sources), so a
     reviewer sees both quotes on the card only; a two-source page loader would help.
-40. `todo` (next) **Saxo demo bundle**: one command rebuilds, offline from the cache and the recorded
-    responses, the Saxo end-to-end story: table spec, guide extraction, merge with suggestions,
-    FIXatdl, Orchestra, site and review screen, plus a one-page `docs/demo.md` walkthrough. This is
-    the first design-partner conversation's material (D47: Saxo's terms allow it). Sharpen after 39.
+40. `done 2026-12-17` **Saxo demo bundle: `concord demo saxo --out DIR` rebuilds the whole story offline in one
+    command.** (Sharpened 2026-12-17.) Items 32, 36–37, 26b–26d and 39 each work on Saxo, but
+    showing them means 6–8 commands and knowing where the cache and the recorded responses live. A
+    first design-partner conversation needs one folder to open, plus a page that says what to look
+    at. Saxo's two public documents carry no restrictive terms (`sources.yaml`), so the output can be
+    shown (D47). The documents themselves are still never committed (hard rule 2).
+    Do this:
+    - `concord demo saxo --out DIR [--fetch]` runs, from `corpus/cache` and the recorded responses:
+      1. tag page → table spec (items 32, 36, 37);
+      2. prose guide → spec by **replay** of the D48/D49 recorded responses;
+      3. merge with `--suggest` by **replay** of the D52 recorded responses;
+      4. `--apply-decisions` with a small committed demo `decisions.json`, written by us and
+         holding card ids only, that accepts 3 suggestions, so the "human-verified" state shows;
+      5. FIXatdl, Orchestra, site, review page, merge report and a lint summary.
+      Then write `DIR/index.html` as a landing page that links each step and names its numbers
+      (strategies, parameters, cited share, suggestions, accepted, tokens and cost of the original
+      live runs).
+    - **No network and no key at demo time:** run it inside the D43 no-network guard. If the cache
+      or the recordings are missing, print the exact commands to make them (`corpus fetch`, and
+      the live runs with `--record`) and exit 2. `--fetch` may fetch only the two public pages,
+      never the model.
+    - `docs/demo.md`: a one-page walkthrough in plain words. Cover what the buyer sees at each
+      link, what is cited and verified, what a person decided, and what Concord refused to guess
+      (wire values not in the guide, unmatched labels). End with 3 questions to ask a prospect.
+    Acceptance:
+    - A test runs `concord demo` on a synthetic Saxo-shaped pair (written by the test) with
+      synthetic recordings. All links on `index.html` resolve to written files, the numbers on
+      the landing page match the step outputs, the no-network guard holds, and missing
+      recordings give exit 2 with the commands.
+    - Output is byte-identical over two runs.
+    - Local check (not a test): run it on the real cache and record the landing-page numbers in
+      DECISIONS.
+    No new dependency.
+    Done (D53): `concord demo saxo`. Follow-ups: 41 (table spec takes a standard tag's type from the FIX
+    dictionary when the table states none: it would clear the 19 lint findings the demo shows) and a
+    `--fetch` check on a clean machine.
+41. `todo` **Table spec: a standard tag with no stated type takes its type from the FIX dictionary.**
+    (Added 2026-12-17.) The demo's lint shows 19 findings, all tag 775 BookingType: Saxo's table gives no
+    type, `build_algo_spec` defaults to String, the dictionary says int. For a tag the FIX dictionary
+    defines, use its type (cited to the dictionary version) when the table states none, and keep String for
+    custom tags. Acceptance: a test with a synthetic dictionary and table; the demo's lint count drops to 0
+    for 775; a stated type still wins; output is byte-identical. No new dependency.
 17. `blocked: needs hosting (item 18)` MCP server, later parts: write-side tools (convert, review decisions) once hosted (18).
 18a. `done 2026-11-30` **Change-watch, part 1: `concord corpus watch` finds which public specs changed.**
     (Added 2026-11-30.) 17b is done and `main` is current: D35 lets the Worker merge. The rest of

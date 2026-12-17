@@ -6,11 +6,13 @@
 
 ## Last run
 
-**2026-12-16 (daily firing) — suggested pairs in a merge (backlog 39, D52).** Worker added `concord merge --suggest`:
-a model pairs the guide's screen labels (Duration, StartTime) with the table's FIX fields, guards drop bad pairs, and
-every survivor is a review card a person accepts or rejects. Live on Saxo: 29 suggestions (27 look right by
-spot-check), 6 dropped, 14.7k input and 3.6k output tokens, about $0.13. Accepting fills the field with both
-documents' citations; rejecting changes nothing. No new dependency. Next: 40, the Saxo demo bundle.
+**2026-12-17 (daily firing) — Saxo demo bundle (backlog 40, D53).** Worker added `concord demo saxo --out DIR`: one
+offline command (no key, no network) that rebuilds the whole story from the cache and the recorded model answers,
+and writes `index.html` linking each step with its numbers, plus `docs/demo.md`, the walkthrough with three
+questions for a prospect. Real numbers: 20 strategies and 124 parameters from the tag page, 11 from the guide
+(97 of 97 quotes verified), 29 suggested pairs of which a recorded reviewer accepted 3, about $0.71 of live
+model use behind it. The demo's lint found 19 findings on one tag (BookingType); item 41 fixes the cause.
+No new dependency.
 
 ## Needs owner
 
