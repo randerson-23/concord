@@ -27,8 +27,8 @@ FIXTURE = Path(__file__).parent / "fixtures" / "fixatdl" / "example_broker.xml"
 def dicts(tmp_path: Path) -> Path:
     d = tmp_path / "dicts"
     d.mkdir()
-    (d / "OrchestraFIXLatest.xml").write_text(LATEST)
-    (d / "OrchestraFIX42.xml").write_text(FIX42)
+    (d / "OrchestraFIXLatest.xml").write_text(LATEST, encoding="utf-8")
+    (d / "OrchestraFIX42.xml").write_text(FIX42, encoding="utf-8")
     return d
 
 
@@ -48,15 +48,15 @@ def _v1(tmp_path: Path) -> Path:
         ],
     )
     p = tmp_path / "v1.json"
-    p.write_text(spec.model_dump_json(exclude_none=True))
+    p.write_text(spec.model_dump_json(exclude_none=True), encoding="utf-8")
     return p
 
 
 def _v2(tmp_path: Path) -> Path:
-    spec = AlgoSpec.model_validate_json(_v1(tmp_path).read_text())
+    spec = AlgoSpec.model_validate_json(_v1(tmp_path).read_text(encoding="utf-8"))
     spec.strategies[0].parameters = spec.strategies[0].parameters[1:]  # Qty removed: breaking
     p = tmp_path / "v2.json"
-    p.write_text(spec.model_dump_json(exclude_none=True))
+    p.write_text(spec.model_dump_json(exclude_none=True), encoding="utf-8")
     return p
 
 
@@ -111,11 +111,11 @@ def test_bad_paths_give_errors_not_tracebacks(tmp_path: Path) -> None:
     with pytest.raises(ToolError, match="not a file"):
         load_spec(str(tmp_path / "nope.json"))
     bad = tmp_path / "bad.json"
-    bad.write_text("{not json")
+    bad.write_text("{not json", encoding="utf-8")
     with pytest.raises(ToolError, match=r"bad\.json"):
         load_spec(str(bad))
     xxe = tmp_path / "x.xml"
-    xxe.write_text("<not-fixatdl/>")
+    xxe.write_text("<not-fixatdl/>", encoding="utf-8")
     with pytest.raises(ToolError, match=r"x\.xml"):
         load_spec(str(xxe))
 

@@ -30,12 +30,13 @@ def _cite(page: int, quote: str, locator: str | None = None) -> dict:
 def folder(tmp_path: Path) -> Path:
     cache = tmp_path / "cache" / "doc"
     cache.mkdir(parents=True)
-    (cache / "doc.html").write_text(DOC)
+    (cache / "doc.html").write_text(DOC, encoding="utf-8")
     sources = tmp_path / "sources.yaml"
     sources.write_text(
         yaml.safe_dump(
             {"sources": [{"id": "doc", "title": "Synthetic", "kind": "html", "use": "ok"}]}
-        )
+        ),
+        encoding="utf-8",
     )
     rec = tmp_path / "rec"
     rec.mkdir()
@@ -64,7 +65,8 @@ def folder(tmp_path: Path) -> Path:
                     },
                 ]
             }
-        )
+        ),
+        encoding="utf-8",
     )
     (rec / "page-2.json").write_text(
         json.dumps(
@@ -77,12 +79,13 @@ def folder(tmp_path: Path) -> Path:
                     }
                 ]
             }
-        )
+        ),
+        encoding="utf-8",
     )
     dicts = tmp_path / "dicts"
     dicts.mkdir()
-    (dicts / "OrchestraFIXLatest.xml").write_text(LATEST)
-    (dicts / "OrchestraFIX42.xml").write_text(FIX42)
+    (dicts / "OrchestraFIXLatest.xml").write_text(LATEST, encoding="utf-8")
+    (dicts / "OrchestraFIX42.xml").write_text(FIX42, encoding="utf-8")
     convert_source(
         "doc",
         ReplayBackend(rec),
@@ -95,14 +98,14 @@ def folder(tmp_path: Path) -> Path:
 
 
 def _index(folder: Path) -> str:
-    return (folder / "review" / "index.html").read_text()
+    return (folder / "review" / "index.html").read_text(encoding="utf-8")
 
 
 def test_counts_cards_and_kinds(folder: Path) -> None:
     build_review(folder)
     html = _index(folder)
     cards = re.findall(r'<div class="card" id="([0-9a-f]{12}(?:-\d+)?)"', html)
-    reasons = json.loads((folder / "review.json").read_text())
+    reasons = json.loads((folder / "review.json").read_text(encoding="utf-8"))
     assert len(cards) == len(reasons) == len(set(cards))
     kinds = {r["reason"] for r in reasons}
     assert {"unverified", "conflict", "lint_error"} <= kinds
@@ -139,7 +142,7 @@ def test_output_is_byte_identical_and_ids_are_stable(folder: Path) -> None:
     first = {p.name: p.read_bytes() for p in (folder / "review").iterdir()}
     build_review(folder)
     assert first == {p.name: p.read_bytes() for p in (folder / "review").iterdir()}
-    items = json.loads((folder / "review.json").read_text())
+    items = json.loads((folder / "review.json").read_text(encoding="utf-8"))
     assert card_ids(items) == card_ids(list(items))
     assert card_ids([items[0], items[0]])[1].endswith("-2")  # a repeat is still unique
 
@@ -151,9 +154,9 @@ def test_cli_and_source_override(folder: Path, tmp_path: Path, capsys) -> None:
     assert main(["review", str(folder)]) == 0
     assert "Source document not available" in _index(folder)
     alt = tmp_path / "alt.html"
-    alt.write_text(DOC)
+    alt.write_text(DOC, encoding="utf-8")
     assert main(["review", str(folder), "--source", str(alt)]) == 0
     assert "<mark>" in _index(folder)
-    (folder / "review.json").write_text("{broken")
+    (folder / "review.json").write_text("{broken", encoding="utf-8")
     assert main(["review", str(folder)]) == 1
     assert "review.json" in capsys.readouterr().err

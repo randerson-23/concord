@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
 import io
 import json
 import sys
@@ -99,7 +100,7 @@ def _roe_file(path: str):
 def _load(path: str) -> AlgoSpec:
     p = Path(path)
     if p.suffix == ".json":
-        return AlgoSpec.model_validate_json(p.read_text())
+        return AlgoSpec.model_validate_json(p.read_text(encoding="utf-8"))
     data = p.read_bytes()
     local, ns = _root_element(data)
     if local == "repository" and ns and "/orchestra/repository" in ns:
@@ -149,7 +150,17 @@ def _inspect(spec: AlgoSpec) -> str:
     return "\n".join(lines)
 
 
+def _utf8_streams() -> None:
+    """Print UTF-8 with Unix newlines whatever the console default is (cp1252 on Windows)."""
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if reconfigure is not None:
+            with contextlib.suppress(ValueError, OSError):  # one that cannot change keeps its own
+                reconfigure(encoding="utf-8", newline="\n")
+
+
 def main(argv: list[str] | None = None) -> int:
+    _utf8_streams()
     ap = argparse.ArgumentParser(prog="concord", description=__doc__)
     sub = ap.add_subparsers(dest="cmd", required=True)
     i = sub.add_parser("inspect", help="summarise a FIXatdl or IR JSON file")
@@ -366,9 +377,15 @@ def main(argv: list[str] | None = None) -> int:
                 )
             out = Path(args.out)
             out.mkdir(parents=True, exist_ok=True)
-            (out / "spec.json").write_text(result.spec.model_dump_json(indent=2, exclude_none=True))
+            (out / "spec.json").write_text(
+                result.spec.model_dump_json(indent=2, exclude_none=True),
+                encoding="utf-8",
+                newline="\n",
+            )
             (out / "review.json").write_text(
-                json.dumps([r.to_dict() for r in result.review], indent=2) + "\n"
+                json.dumps([r.to_dict() for r in result.review], indent=2) + "\n",
+                encoding="utf-8",
+                newline="\n",
             )
             (out / "merge-report.html").write_text(render_report(result), encoding="utf-8")
             print(f"{result.report.summary()}; wrote {out}")
@@ -408,14 +425,22 @@ def main(argv: list[str] | None = None) -> int:
                 provider=args.provider,
                 max_input_tokens=args.max_input_tokens,
             )
-            Path(args.out).write_text(res.spec.model_dump_json(indent=2, exclude_none=True))
+            Path(args.out).write_text(
+                res.spec.model_dump_json(indent=2, exclude_none=True),
+                encoding="utf-8",
+                newline="\n",
+            )
             Path(f"{args.out}.usage.json").write_text(
-                json.dumps(res.usage_dict(args.max_input_tokens), indent=2) + "\n"
+                json.dumps(res.usage_dict(args.max_input_tokens), indent=2) + "\n",
+                encoding="utf-8",
+                newline="\n",
             )
             print(res.usage_text(), file=sys.stderr)
             if args.review_out:
                 Path(args.review_out).write_text(
-                    json.dumps([r.to_dict() for r in res.review], indent=2)
+                    json.dumps([r.to_dict() for r in res.review], indent=2),
+                    encoding="utf-8",
+                    newline="\n",
                 )
             print(res.review_text())
             if res.review:
@@ -553,13 +578,17 @@ def main(argv: list[str] | None = None) -> int:
                     detail = f"orchestra.xml not written: {problem}"
                     items.append(ReviewItem(None, "AlgoSpec", "orchestra_conflict", detail))
                 review = [i.to_dict() for i in items]
-                (root / "review.json").write_text(json.dumps(review, indent=2) + "\n")
+                (root / "review.json").write_text(
+                    json.dumps(review, indent=2) + "\n", encoding="utf-8", newline="\n"
+                )
                 info = {
                     "id": args.source_id,
                     "kind": kind,
                     "path": str(Path(args.source).resolve()),
                 }
-                (root / "source.json").write_text(json.dumps(info, indent=2) + "\n")
+                (root / "source.json").write_text(
+                    json.dumps(info, indent=2) + "\n", encoding="utf-8", newline="\n"
+                )
                 pcount = sum(len(st.parameters) for st in algo.strategies)
                 print(
                     f"{len(algo.strategies)} strategies, {pcount} parameters, "

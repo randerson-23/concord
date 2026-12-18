@@ -117,6 +117,6 @@ def test_cli_site_library_and_tables_site(tmp_path: Path, capsys) -> None:
     assert "--diff is not available" in capsys.readouterr().err
     lib = tmp_path / "lib"
     assert main(["library", str(lib), str(FIXTURE), str(roe)]) == 0
-    index = (lib / "index.html").read_text()
+    index = (lib / "index.html").read_text(encoding="utf-8")
     assert "Rules of engagement" in index and "Providers" in index
     assert write_roe_orchestra(build_roe([], ID)).startswith(b"<?xml")  # an empty RoE still writes

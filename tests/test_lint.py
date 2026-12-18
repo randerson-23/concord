@@ -56,8 +56,8 @@ FIX42 = re.sub(r'<fixr:field id="847".*?/>\s*', "", LATEST, flags=re.S).replace(
 
 @pytest.fixture
 def dicts(tmp_path: Path) -> Path:
-    (tmp_path / "OrchestraFIXLatest.xml").write_text(LATEST)
-    (tmp_path / "OrchestraFIX42.xml").write_text(FIX42)
+    (tmp_path / "OrchestraFIXLatest.xml").write_text(LATEST, encoding="utf-8")
+    (tmp_path / "OrchestraFIX42.xml").write_text(FIX42, encoding="utf-8")
     return tmp_path
 
 
@@ -103,11 +103,11 @@ def test_reader_errors_are_clear(tmp_path: Path) -> None:
     with pytest.raises(DictionaryError, match=r"not found.*git fetch"):
         load_dictionary(tmp_path / "nope.xml")
     bad = tmp_path / "bad.xml"
-    bad.write_text("<a><b></a>")
+    bad.write_text("<a><b></a>", encoding="utf-8")
     with pytest.raises(DictionaryError, match="not well-formed"):
         load_dictionary(bad)
     other = tmp_path / "other.xml"
-    other.write_text("<root/>")
+    other.write_text("<root/>", encoding="utf-8")
     with pytest.raises(DictionaryError, match="no <fixr:field>"):
         load_dictionary(other)
     with pytest.raises(DictionaryError, match="unknown FIX version"):
@@ -116,13 +116,13 @@ def test_reader_errors_are_clear(tmp_path: Path) -> None:
 
 def test_reader_does_not_resolve_entities(tmp_path: Path) -> None:
     secret = tmp_path / "secret.txt"
-    secret.write_text("TOP-SECRET")
+    secret.write_text("TOP-SECRET", encoding="utf-8")
     evil = LATEST.replace(
         "<fixr:repository",
         f'<!DOCTYPE r [<!ENTITY x SYSTEM "{secret}">]><fixr:repository',
         1,
     ).replace('name="OrderQty"', 'name="&x;"')
-    (tmp_path / "e.xml").write_text(evil)
+    (tmp_path / "e.xml").write_text(evil, encoding="utf-8")
     try:
         d = load_dictionary(tmp_path / "e.xml")
     except DictionaryError:
@@ -235,11 +235,16 @@ def test_findings_name_the_location(dicts) -> None:
 
 def test_cli_exit_codes_and_formats(dicts, tmp_path: Path, capsys) -> None:
     good = tmp_path / "good.json"
-    good.write_text(_spec(_p("Quantity", ParamType.QTY, 38)).model_dump_json(exclude_none=True))
+    good.write_text(
+        _spec(_p("Quantity", ParamType.QTY, 38)).model_dump_json(exclude_none=True),
+        encoding="utf-8",
+    )
     assert main(["lint", str(good), "--dict-dir", str(dicts)]) == 0  # warning only
     assert "warning:" in capsys.readouterr().out
     bad = tmp_path / "bad.json"
-    bad.write_text(_spec(_p("Bogus", ParamType.INT, 4321)).model_dump_json(exclude_none=True))
+    bad.write_text(
+        _spec(_p("Bogus", ParamType.INT, 4321)).model_dump_json(exclude_none=True), encoding="utf-8"
+    )
     assert main(["lint", str(bad), "--dict-dir", str(dicts), "--format", "json"]) == 2
     assert '"severity": "error"' in capsys.readouterr().out
     assert main(["lint", str(good), "--dict-dir", str(tmp_path / "missing")]) == 1

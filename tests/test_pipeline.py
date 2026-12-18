@@ -36,7 +36,7 @@ def world(tmp_path: Path) -> dict[str, Path]:
         _make_pdf([[(72, 700, "StrategyWireValue is 7"), (72, 680, "BadTag is tag 99 an Int")]])
     )
     (cache / "html-doc").mkdir()
-    (cache / "html-doc" / "doc.html").write_text(HTML_DOC)
+    (cache / "html-doc" / "doc.html").write_text(HTML_DOC, encoding="utf-8")
     sources = tmp_path / "sources.yaml"
     sources.write_text(
         yaml.safe_dump(
@@ -54,7 +54,8 @@ def world(tmp_path: Path) -> dict[str, Path]:
                     {"id": "closed", "title": "No", "kind": "pdf", "use": "restricted"},
                 ]
             }
-        )
+        ),
+        encoding="utf-8",
     )
     rec_pdf = tmp_path / "rec-pdf"
     rec_pdf.mkdir()
@@ -78,9 +79,12 @@ def world(tmp_path: Path) -> dict[str, Path]:
                     {"name": "Ghost", "wire_value": "9", "citations": [_cite(1, "never said")]},
                 ]
             }
-        )
+        ),
+        encoding="utf-8",
     )
-    (rec_pdf / "page-1.usage.json").write_text(json.dumps({"input_tokens": 40, "output_tokens": 9}))
+    (rec_pdf / "page-1.usage.json").write_text(
+        json.dumps({"input_tokens": 40, "output_tokens": 9}), encoding="utf-8"
+    )
     rec_html = tmp_path / "rec-html"
     rec_html.mkdir()
     cite = {"source_id": "html-doc", "page": 1, "locator": "Overview"}
@@ -95,7 +99,8 @@ def world(tmp_path: Path) -> dict[str, Path]:
                     }
                 ]
             }
-        )
+        ),
+        encoding="utf-8",
     )
     (rec_html / "page-2.json").write_text(
         json.dumps(
@@ -122,12 +127,13 @@ def world(tmp_path: Path) -> dict[str, Path]:
                     }
                 ]
             }
-        )
+        ),
+        encoding="utf-8",
     )
     dicts = tmp_path / "dicts"
     dicts.mkdir()
-    (dicts / "OrchestraFIXLatest.xml").write_text(LATEST)
-    (dicts / "OrchestraFIX42.xml").write_text(FIX42)
+    (dicts / "OrchestraFIXLatest.xml").write_text(LATEST, encoding="utf-8")
+    (dicts / "OrchestraFIX42.xml").write_text(FIX42, encoding="utf-8")
     return {
         "tmp": tmp_path,
         "cache": cache,
@@ -163,13 +169,16 @@ def test_pdf_replay_writes_every_output_and_reviews_lint_and_unverified(world) -
     for name in OUTPUTS:
         assert (out / name).is_file(), name
     assert (out / "site" / "index.html").is_file()
-    review = json.loads((out / "review.json").read_text())
+    review = json.loads((out / "review.json").read_text(encoding="utf-8"))
     reasons = {(r["reason"], r["location"]) for r in review}
     assert ("unverified", "Strategy[@name='Ghost']") in reasons
     lint = [r for r in review if r["reason"] == "lint_error"]
     assert [r["location"] for r in lint] == ["Strategy[@name='VWAP']/Parameter[@name='BadTag']"]
-    assert json.loads((out / "spec.json").read_text())["strategies"][0]["name"] == "VWAP"
-    usage = json.loads((out / "usage.json").read_text())
+    assert (
+        json.loads((out / "spec.json").read_text(encoding="utf-8"))["strategies"][0]["name"]
+        == "VWAP"
+    )
+    usage = json.loads((out / "usage.json").read_text(encoding="utf-8"))
     assert usage["total"]["input_tokens"] == 40
     assert res.review == review
 
@@ -177,12 +186,12 @@ def test_pdf_replay_writes_every_output_and_reviews_lint_and_unverified(world) -
 def test_html_replay_carries_locators_and_is_clean(world) -> None:
     res = _convert(world, "html-doc", "rec_html")
     assert res.review == []
-    spec = json.loads((res.out_dir / "spec.json").read_text())
+    spec = json.loads((res.out_dir / "spec.json").read_text(encoding="utf-8"))
     assert spec["provider"] == "Acme" and spec["sources"][0]["kind"] == "html"
     strategy = spec["strategies"][0]
     assert strategy["citations"][0]["locator"] == "Overview"
     assert strategy["parameters"][0]["citations"][0]["locator"] == "Fields"
-    assert json.loads((res.out_dir / "review.json").read_text()) == []
+    assert json.loads((res.out_dir / "review.json").read_text(encoding="utf-8")) == []
 
 
 def test_output_is_byte_identical_across_runs(world) -> None:
@@ -195,7 +204,7 @@ def test_output_is_byte_identical_across_runs(world) -> None:
 def test_token_cap_is_threaded_through(world) -> None:
     res = _convert(world, "html-doc", "rec_html", max_input_tokens=1)
     assert [r["reason"] for r in res.review] == ["token_cap"]
-    usage = json.loads((res.out_dir / "usage.json").read_text())
+    usage = json.loads((res.out_dir / "usage.json").read_text(encoding="utf-8"))
     assert usage["max_input_tokens"] == 1 and usage["stopped_at_page"] == 1
 
 

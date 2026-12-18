@@ -83,7 +83,7 @@ def test_cli_verify(tmp_path: Path, capsys) -> None:
     spec = _spec()
     spec.strategies[0].parameters.clear()
     f = tmp_path / "spec.json"
-    f.write_text(spec.model_dump_json())
+    f.write_text(spec.model_dump_json(), encoding="utf-8")
     assert main(["verify", str(f), "--source", f"doc={pdf}"]) == 0
     assert "1/1 citations verified" in capsys.readouterr().out
     assert main(["verify", str(f)]) == 2  # no document supplied for source

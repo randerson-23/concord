@@ -147,7 +147,7 @@ def test_the_dictionary_supplies_the_standard_name_and_type(built, tmp_path: Pat
     pages = read_pdf(_two_message_pdf(tmp_path))
     d = tmp_path / "dicts"
     d.mkdir()
-    (d / "OrchestraFIXLatest.xml").write_text(LATEST)
+    (d / "OrchestraFIXLatest.xml").write_text(LATEST, encoding="utf-8")
     dictionary = load_dictionary(dictionary_path("latest", d))
     spec = build_roe(extract_fields(pages, ID).facts, ID, dictionary)
     assert spec.fields[38].name == "OrderQty" and spec.fields[38].datatype == "Qty"

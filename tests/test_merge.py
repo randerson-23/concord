@@ -123,8 +123,10 @@ def test_inputs_are_not_changed_and_a_source_clash_is_refused() -> None:
 def test_report_escapes_and_cli_is_byte_identical(tmp_path: Path) -> None:
     extra = extra_spec()
     extra.strategies[3].name = "<script>x</script>"
-    (tmp_path / "b.json").write_text(base_spec().model_dump_json(exclude_none=True))
-    (tmp_path / "e.json").write_text(extra.model_dump_json(exclude_none=True))
+    (tmp_path / "b.json").write_text(
+        base_spec().model_dump_json(exclude_none=True), encoding="utf-8"
+    )
+    (tmp_path / "e.json").write_text(extra.model_dump_json(exclude_none=True), encoding="utf-8")
     outs = []
     for n in (1, 2):
         out = tmp_path / f"out{n}"
@@ -200,8 +202,10 @@ def _answers(tmp: Path) -> Path:
         {"extra": "Twin A", "tag": 12106, "reason": "x"},  # two EXTRA rows for one tag
         {"extra": "Twin B", "tag": 12106, "reason": "y"},
     ]
-    (rec / "page-1.json").write_text(json.dumps({"pairs": pairs}))
-    (rec / "page-1.usage.json").write_text(json.dumps({"input_tokens": 300, "output_tokens": 80}))
+    (rec / "page-1.json").write_text(json.dumps({"pairs": pairs}), encoding="utf-8")
+    (rec / "page-1.usage.json").write_text(
+        json.dumps({"input_tokens": 300, "output_tokens": 80}), encoding="utf-8"
+    )
     return rec
 
 
@@ -282,8 +286,8 @@ def test_accepting_fills_with_both_citations_and_rejecting_changes_nothing(tmp_p
 
 def test_suggest_cli_is_byte_identical_and_respects_the_cap(tmp_path: Path) -> None:
     base, extra = _screens()
-    (tmp_path / "b.json").write_text(base.model_dump_json(exclude_none=True))
-    (tmp_path / "e.json").write_text(extra.model_dump_json(exclude_none=True))
+    (tmp_path / "b.json").write_text(base.model_dump_json(exclude_none=True), encoding="utf-8")
+    (tmp_path / "e.json").write_text(extra.model_dump_json(exclude_none=True), encoding="utf-8")
     rec = _answers(tmp_path)
     outs = []
     for n in (1, 2):

@@ -93,11 +93,12 @@ def test_sidecar_counts_and_dash_when_absent(tmp_path: Path) -> None:
     folder = tmp_path / "acme"
     folder.mkdir()
     spec_path = folder / "spec.json"
-    spec_path.write_text(_second().model_dump_json())
+    spec_path.write_text(_second().model_dump_json(), encoding="utf-8")
     (folder / "lint.json").write_text(
-        json.dumps([{"severity": "error"}, {"severity": "warning"}, {"severity": "warning"}])
+        json.dumps([{"severity": "error"}, {"severity": "warning"}, {"severity": "warning"}]),
+        encoding="utf-8",
     )
-    (folder / "review.json").write_text(json.dumps([{"reason": "unverified"}]))
+    (folder / "review.json").write_text(json.dumps([{"reason": "unverified"}]), encoding="utf-8")
     row = render_library([entry_for(_second(), spec_path)])["index.html"]
     assert "<td>1</td><td>2</td><td>1</td></tr>" in row  # errors, warnings, review items
     bare = render_library([entry_for(_second(), tmp_path / "none" / "spec.json")])["index.html"]
@@ -126,19 +127,19 @@ def test_cli_with_spec_files_and_from_corpus(tmp_path: Path, capsys) -> None:
     for name, tag in (("one", 7700), ("two", 7701)):
         (corpus / name).mkdir(parents=True)
         spec = _second().model_copy(update={"strategy_identifier_tag": tag})
-        (corpus / name / "spec.json").write_text(spec.model_dump_json())
-    (corpus / "one" / "review.json").write_text("[]")
+        (corpus / name / "spec.json").write_text(spec.model_dump_json(), encoding="utf-8")
+    (corpus / "one" / "review.json").write_text("[]", encoding="utf-8")
     out = tmp_path / "lib"
     assert main(["library", str(out), str(FIXTURE), "--from-corpus", str(corpus)]) == 0
     assert "wrote" in capsys.readouterr().out
-    index = (out / "index.html").read_text()
+    index = (out / "index.html").read_text(encoding="utf-8")
     assert index.count("4 / 5 cited") == 2 and "<td>0</td></tr>" in index
     assert (out / "style.css").is_file()
     assert main(["library", str(tmp_path / "empty")]) == 1  # no specs given
     assert "no specs" in capsys.readouterr().err
     bad = tmp_path / "bad"
     (bad / "x").mkdir(parents=True)
-    (bad / "x" / "spec.json").write_text(_second().model_dump_json())
-    (bad / "x" / "lint.json").write_text("{not json")
+    (bad / "x" / "spec.json").write_text(_second().model_dump_json(), encoding="utf-8")
+    (bad / "x" / "lint.json").write_text("{not json", encoding="utf-8")
     assert main(["library", str(tmp_path / "o2"), "--from-corpus", str(bad)]) == 1
     assert "lint.json" in capsys.readouterr().err

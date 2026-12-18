@@ -171,7 +171,8 @@ def test_cli_replay(tmp_path: Path) -> None:
                     }
                 ]
             }
-        )
+        ),
+        encoding="utf-8",
     )
     out, rev = tmp_path / "spec.json", tmp_path / "review.json"
     rc = main(
@@ -191,8 +192,8 @@ def test_cli_replay(tmp_path: Path) -> None:
         ]
     )
     assert rc == 0
-    assert json.loads(out.read_text())["strategies"][0]["name"] == "VWAP"
-    assert json.loads(rev.read_text()) == []
+    assert json.loads(out.read_text(encoding="utf-8"))["strategies"][0]["name"] == "VWAP"
+    assert json.loads(rev.read_text(encoding="utf-8")) == []
     assert ReplayBackend(rec).complete("", "PAGE 5\n", {}) == '{"strategies": []}'
 
 
@@ -269,7 +270,7 @@ def test_recording_backend_saves_responses_and_usage_for_replay(tmp_path: Path) 
     usage = {1: Usage(11, 2), 2: Usage(13, 4, 1, 2)}
     live = RecordingBackend(Metered(_responses(), usage), tmp_path / "run")
     first = extract_spec(PAGES, SRC, live)
-    assert (tmp_path / "run" / "page-1.json").read_text() == _responses()[1]
+    assert (tmp_path / "run" / "page-1.json").read_text(encoding="utf-8") == _responses()[1]
     replay = extract_spec(PAGES, SRC, ReplayBackend(tmp_path / "run"))
     assert replay.spec == first.spec
     assert [p.usage for p in replay.usage] == [Usage(11, 2), Usage(13, 4, 1, 2)]
@@ -281,17 +282,17 @@ def test_cli_writes_usage_json_and_prints_totals(tmp_path: Path, capsys) -> None
     pdf.write_bytes(_make_pdf([[(72, 700, "StrategyWireValue is 7")]]))
     rec = tmp_path / "rec"
     rec.mkdir()
-    (rec / "page-1.json").write_text('{"strategies": []}')
-    (rec / "page-1.usage.json").write_text(json.dumps(Usage(120, 9).to_dict()))
+    (rec / "page-1.json").write_text('{"strategies": []}', encoding="utf-8")
+    (rec / "page-1.usage.json").write_text(json.dumps(Usage(120, 9).to_dict()), encoding="utf-8")
     out = tmp_path / "spec.json"
     args = ["extract", str(pdf), "--id", "doc", "--title", "T", "--out", str(out)]
     assert main([*args, "--replay", str(rec)]) == 0
-    usage = json.loads(Path(f"{out}.usage.json").read_text())
+    usage = json.loads(Path(f"{out}.usage.json").read_text(encoding="utf-8"))
     assert usage["total"]["input_tokens"] == 120 and usage["max_input_tokens"] == 150_000
     assert "total: input 120, output 9" in capsys.readouterr().err
     # a tiny cap stops the run, writes usage, and exits 2 because the review list is not empty
     assert main([*args, "--replay", str(rec), "--max-input-tokens", "1"]) == 2
-    assert json.loads(Path(f"{out}.usage.json").read_text())["stopped_at_page"] == 1
+    assert json.loads(Path(f"{out}.usage.json").read_text(encoding="utf-8"))["stopped_at_page"] == 1
     rec_out = tmp_path / "saved"
     assert main([*args, "--replay", str(rec), "--record", str(rec_out)]) == 0
     assert (rec_out / "page-1.usage.json").exists()

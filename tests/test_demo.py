@@ -25,15 +25,15 @@ CARD = card_ids([{"location": LOC, "reason": "merge_suggested", "page": None}])[
 
 def _responses(directory: Path, body: dict, usage: dict) -> Path:
     directory.mkdir(parents=True)
-    (directory / "page-1.json").write_text(json.dumps(body))
-    (directory / "page-1.usage.json").write_text(json.dumps(usage))
+    (directory / "page-1.json").write_text(json.dumps(body), encoding="utf-8")
+    (directory / "page-1.usage.json").write_text(json.dumps(usage), encoding="utf-8")
     return directory
 
 
 @pytest.fixture
 def inputs(tmp_path: Path) -> DemoInputs:
     tags = tmp_path / "tags.html"
-    tags.write_text(PAGE)
+    tags.write_text(PAGE, encoding="utf-8")
     guide = tmp_path / "guide.pdf"
     guide.write_bytes(_make_pdf([[(72, 700, GUIDE_LINE)]]))
     cite = {"source_id": "guide", "page": 1, "quote": GUIDE_LINE}
@@ -58,11 +58,12 @@ def inputs(tmp_path: Path) -> DemoInputs:
     )
     decisions = tmp_path / "decisions.json"
     decisions.write_text(
-        json.dumps({CARD: {"decision": "accept", "reviewer": "r", "at": "2026-12-17"}})
+        json.dumps({CARD: {"decision": "accept", "reviewer": "r", "at": "2026-12-17"}}),
+        encoding="utf-8",
     )
     dicts = tmp_path / "dicts"
     dicts.mkdir()
-    (dicts / "OrchestraFIXLatest.xml").write_text(LATEST)
+    (dicts / "OrchestraFIXLatest.xml").write_text(LATEST, encoding="utf-8")
     return DemoInputs(
         provider="Acme",
         tags_id="tags",
@@ -79,19 +80,19 @@ def inputs(tmp_path: Path) -> DemoInputs:
 def test_demo_links_resolve_and_numbers_match_the_outputs(inputs: DemoInputs, tmp_path) -> None:
     out = tmp_path / "demo"
     facts = build_demo(out, inputs)
-    page = (out / "index.html").read_text()
+    page = (out / "index.html").read_text(encoding="utf-8")
     for href in re.findall(r'href="([^"]+)"', page):
         assert (out / href).is_file(), href
     assert facts["suggested"] == 1 and facts["accepted"] == 1 and facts["suggestions_dropped"] == 0
     assert facts["tokens_in"] == 1500 and facts["tokens_out"] == 150
     assert facts["cost_usd"] == round(1500 * 4 / 1e6 + 150 * 20 / 1e6, 2)
-    spec = json.loads((out / "merge" / "spec.json").read_text())
+    spec = json.loads((out / "merge" / "spec.json").read_text(encoding="utf-8"))
     vwap = next(s for s in spec["strategies"] if s["name"] == "VWAP")
     start = next(p for p in vwap["parameters"] if p["name"] == "StartTime")
     assert start["review"]["decision"] == "accepted" and start["description"] == "d"
     assert {c["source_id"] for c in start["citations"]} == {"tags", "guide"}
     assert f"{facts['table_strategies']} strategies" in page and "1 suggestions accepted" in page
-    assert json.loads((out / "demo.json").read_text()) == facts
+    assert json.loads((out / "demo.json").read_text(encoding="utf-8")) == facts
     assert (out / "merge" / "strategies.xml").is_file() and (out / "lint.txt").is_file()
 
 

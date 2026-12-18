@@ -130,10 +130,12 @@ class ReplayBackend:
         n = int(user.split("\n", 1)[0].removeprefix("PAGE ").split()[0])
         usage_file = self.directory / f"page-{n}.usage.json"
         self.last_usage = (
-            Usage(**json.loads(usage_file.read_text())) if usage_file.exists() else None
+            Usage(**json.loads(usage_file.read_text(encoding="utf-8")))
+            if usage_file.exists()
+            else None
         )
         path = self.directory / f"page-{n}.json"
-        return path.read_text() if path.exists() else '{"strategies": []}'
+        return path.read_text(encoding="utf-8") if path.exists() else '{"strategies": []}'
 
 
 API_KEY_VARS = ("CONCORD_ANTHROPIC_API_KEY", "ANTHROPIC_API_KEY")
@@ -217,10 +219,12 @@ class RecordingBackend:
         n = int(user.split("\n", 1)[0].removeprefix("PAGE ").split()[0])
         raw = self.inner.complete(system, user, schema)
         self.last_usage = getattr(self.inner, "last_usage", None)
-        (self.directory / f"page-{n}.json").write_text(raw)
+        (self.directory / f"page-{n}.json").write_text(raw, encoding="utf-8", newline="\n")
         if self.last_usage is not None:
             usage_json = json.dumps(self.last_usage.to_dict())
-            (self.directory / f"page-{n}.usage.json").write_text(usage_json)
+            (self.directory / f"page-{n}.usage.json").write_text(
+                usage_json, encoding="utf-8", newline="\n"
+            )
         return raw
 
 
