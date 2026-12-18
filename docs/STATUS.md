@@ -6,13 +6,12 @@
 
 ## Last run
 
-**2026-12-17 (daily firing) — Saxo demo bundle (backlog 40, D53).** Worker added `concord demo saxo --out DIR`: one
-offline command (no key, no network) that rebuilds the whole story from the cache and the recorded model answers,
-and writes `index.html` linking each step with its numbers, plus `docs/demo.md`, the walkthrough with three
-questions for a prospect. Real numbers: 20 strategies and 124 parameters from the tag page, 11 from the guide
-(97 of 97 quotes verified), 29 suggested pairs of which a recorded reviewer accepted 3, about $0.71 of live
-model use behind it. The demo's lint found 19 findings on one tag (BookingType); item 41 fixes the cause.
-No new dependency.
+**2026-12-18 (daily firing) — Windows support (backlog 42, D54).** Worker made every text read and write name
+UTF-8 (a curly quote in a spec no longer breaks on Windows), made the command line print UTF-8, added a lint rule
+so it cannot regress, and added a test that runs the tool with ASCII defaults and requires identical output. CI
+now runs two legs, Ubuntu with Python 3.11 and Windows with Python 3.14, and both pass. The PowerShell steps are in
+`docs/quickstart-roe.md`. No new dependency. Next: 41, the table spec takes a standard tag's type from the FIX
+dictionary.
 
 ## Needs owner
 

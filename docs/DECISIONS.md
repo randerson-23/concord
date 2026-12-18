@@ -733,3 +733,20 @@ tag page; 11 guide strategies, 97 of 97 citations verified; 15 matches; 29 sugge
 47 cards open; 285 of 285 facts cited or human-verified; lint 19 errors (all tag 775 BookingType typed String
 by default, item 41); live cost behind the recordings 89,059 input and 17,528 output tokens, about $0.71.
 Output is byte-identical over two runs. No new dependency.
+
+## D54 · 2026-12-18 · Windows is a supported platform: UTF-8 everywhere, guarded in lint and in CI
+
+The owner runs Concord on Windows (PowerShell, CPython 3.14, `uv`). **Text I/O:** every `read_text` and
+`write_text` in `src/` and `tests/` now names `encoding="utf-8"` (176 calls; the 15 in `src/` were the
+real risk, since Windows defaults to cp1252 and would misread a curly quote), and writes in `src/` also pass
+`newline="\n"`, so output files have Unix newlines everywhere. `concord` reconfigures stdout and stderr to
+UTF-8 with Unix newlines at the start of `main`, so printing a spec with `é` or `’` works on a cp1252
+console and in a pipe. **Guard:** ruff rule `PLW1514` (a preview rule, enabled with `preview = true` and
+`explicit-preview-rules = true`, so no other preview rule turns on) fails a new call that omits the encoding.
+**Test:** `tests/test_encoding.py` runs the CLI in a subprocess with `PYTHONUTF8=0`, the C locale and no
+locale coercion (ASCII defaults, stricter than Windows) and requires the same bytes as the normal run for
+`convert` (all three targets), `inspect`, `diff` and `site`, with `’`, `é` and `–` in providers, labels,
+descriptions and quotes. **CI:** `ci.yml` is a matrix, `ubuntu-latest` with 3.11 and `windows-latest` with
+3.14; `.gitattributes` pins `eol=lf`. The first Windows run found two test-only problems (a `file://` URI built
+from a backslash path, now `Path.as_uri()`, and `str(relative_to)` keys, now `as_posix()`); the library had
+no Windows-specific failure beyond the encodings. No new dependency.

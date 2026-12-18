@@ -630,7 +630,7 @@ Every item must leave `uv run ruff check .`, `uv run ruff format --check .` and
     Done (D53): `concord demo saxo`. Follow-ups: 41 (table spec takes a standard tag's type from the FIX
     dictionary when the table states none: it would clear the 19 lint findings the demo shows) and a
     `--fetch` check on a clean machine.
-42. `todo` **Windows works: UTF-8 everywhere, and CI on Windows with Python 3.14 (do before 41).**
+42. `done 2026-12-18` **Windows works: UTF-8 everywhere, and CI on Windows with Python 3.14 (do before 41).**
     (Added 2026-12-18.) The owner runs Concord on Windows (PowerShell 5.1, CPython 3.14.3, via
     `uv`), and CI runs only Ubuntu with 3.11. The PM grep found **15** `read_text()`/`write_text()`
     calls with no `encoding=`. For example: `cli.py:102` loads `spec.json`, `extract.py:136` and
@@ -654,6 +654,8 @@ Every item must leave `uv run ruff check .`, `uv run ruff format --check .` and
     - A test writes a spec whose descriptions hold `’` and `é`, round-trips it through `load`,
       FIXatdl, Orchestra and site with `PYTHONUTF8=0`, and gets identical bytes.
     - The lint guard is in place. No new dependency (ruff is already a dev dependency).
+    Done (D54): see DECISIONS. CI is green on `ubuntu-latest` 3.11 and `windows-latest` 3.14. Follow-up:
+    none known; the owner should try the PowerShell block in `docs/quickstart-roe.md` on their machine.
 41. `todo` **Table spec: a standard tag with no stated type takes its type from the FIX dictionary.**
     (Added 2026-12-17.) The demo's lint shows 19 findings, all tag 775 BookingType: Saxo's table gives no
     type, `build_algo_spec` defaults to String, the dictionary says int. For a tag the FIX dictionary
