@@ -175,7 +175,7 @@ def test_the_2026_namespace_is_read_with_a_warning() -> None:
 
 def test_hostile_and_wrong_documents(tmp_path: Path) -> None:
     secret = tmp_path / "secret.txt"
-    secret.write_text("TOP-SECRET")
+    secret.write_text("TOP-SECRET", encoding="utf-8")
     xxe = f"""<?xml version="1.0"?>
 <!DOCTYPE r [<!ENTITY x SYSTEM "file://{secret}">]>
 <fixr:repository xmlns:fixr="{NS_REPOSITORY}" name="&x;" version="1.0">
@@ -240,6 +240,6 @@ def test_cli_loads_orchestra_files_everywhere(tmp_path: Path, capsys) -> None:
     assert main(["library", str(tmp_path / "lib"), str(old)]) == 0
     capsys.readouterr()
     junk = tmp_path / "junk.xml"
-    junk.write_text("<html/>")
+    junk.write_text("<html/>", encoding="utf-8")
     assert main(["inspect", str(junk)]) == 1
     assert "expected FIXatdl <Strategies> or an Orchestra <repository>" in capsys.readouterr().err

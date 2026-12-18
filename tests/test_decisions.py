@@ -113,38 +113,42 @@ def test_decisions_file_is_validated(tmp_path: Path) -> None:
         ({"x": _d("correct")}, "non-empty 'corrections'"),
         ({"x": _d("correct", corrections={"citations": []})}, "may not touch"),
     ]:
-        f.write_text(json.dumps(bad))
+        f.write_text(json.dumps(bad), encoding="utf-8")
         with pytest.raises(ValueError, match=msg):
             load_decisions(f)
-    f.write_text("[1]")
+    f.write_text("[1]", encoding="utf-8")
     with pytest.raises(ValueError, match="JSON object"):
         load_decisions(f)
 
 
 def test_folder_apply_changes_outputs_and_is_idempotent(folder: Path, capsys) -> None:  # noqa: F811
-    items = json.loads((folder / "review.json").read_text())
+    items = json.loads((folder / "review.json").read_text(encoding="utf-8"))
     ids = card_ids(items)
     lint = next(i for i, it in enumerate(items) if it["reason"] == "lint_error")
-    (folder / "decisions.json").write_text(json.dumps({ids[lint]: _d("accept", note="ok")}))
+    (folder / "decisions.json").write_text(
+        json.dumps({ids[lint]: _d("accept", note="ok")}), encoding="utf-8"
+    )
     before = (folder / "spec.json").read_bytes()
 
     res = apply_to_folder(folder)
     assert (folder / "spec.extracted.json").read_bytes() == before
-    spec = AlgoSpec.model_validate_json((folder / "spec.json").read_text())
+    spec = AlgoSpec.model_validate_json((folder / "spec.json").read_text(encoding="utf-8"))
     assert spec.strategy("TWAP").parameter("BadTag").review.decision == "accepted"
-    assert "human-verified" in (folder / "site" / "strategies" / "twap.html").read_text()
+    assert "human-verified" in (folder / "site" / "strategies" / "twap.html").read_text(
+        encoding="utf-8"
+    )
     assert not res.resolved  # the other cards are still open
     snap = {p.name: p.read_bytes() for p in folder.iterdir() if p.is_file()}
     apply_to_folder(folder)
     assert snap == {p.name: p.read_bytes() for p in folder.iterdir() if p.is_file()}
-    applied = json.loads((folder / "applied.json").read_text())
+    applied = json.loads((folder / "applied.json").read_text(encoding="utf-8"))
     assert [a["card_id"] for a in applied["applied"]] == [ids[lint]]
 
     assert main(["review", str(folder), "--apply-decisions"]) == 2
     assert "open" in capsys.readouterr().out
     everything = {cid: _d("reject") for cid in ids}
     everything[ids[lint]] = _d("accept")
-    (folder / "decisions.json").write_text(json.dumps(everything))
+    (folder / "decisions.json").write_text(json.dumps(everything), encoding="utf-8")
     assert main(["review", str(folder), "--apply-decisions"]) == 0
     assert "unapplied 0, open 0" in capsys.readouterr().out
 
@@ -243,23 +247,25 @@ def test_reject_leaves_dropped_facts_out_and_a_missing_parent_is_named() -> None
 def test_restore_reaches_the_written_outputs_and_is_byte_identical(tmp_path: Path) -> None:
     root = tmp_path / "out"
     root.mkdir()
-    (root / "spec.json").write_text(_spec().model_dump_json(exclude_none=True))
+    (root / "spec.json").write_text(_spec().model_dump_json(exclude_none=True), encoding="utf-8")
     items = _dropped_items()
-    (root / "review.json").write_text(json.dumps(items))
+    (root / "review.json").write_text(json.dumps(items), encoding="utf-8")
     ids = card_ids(items)
     (root / "decisions.json").write_text(
-        json.dumps({ids[0]: _d("accept"), ids[1]: _d("accept"), ids[3]: _d("reject")})
+        json.dumps({ids[0]: _d("accept"), ids[1]: _d("accept"), ids[3]: _d("reject")}),
+        encoding="utf-8",
     )
     apply_to_folder(root)
-    spec = json.loads((root / "spec.json").read_text())
+    spec = json.loads((root / "spec.json").read_text(encoding="utf-8"))
     names = [p["name"] for p in spec["strategies"][0]["parameters"]]
     assert names == ["A", "B", "C", "New"]
-    assert (
-        'name="New"' in (root / "strategies.xml").read_text()
-        or "New" in (root / "strategies.xml").read_text()
+    assert 'name="New"' in (root / "strategies.xml").read_text(encoding="utf-8") or "New" in (
+        root / "strategies.xml"
+    ).read_text(encoding="utf-8")
+    assert "9100" in (root / "orchestra.xml").read_text(encoding="utf-8")
+    assert "human-verified" in (root / "site" / "strategies" / "vwap.html").read_text(
+        encoding="utf-8"
     )
-    assert "9100" in (root / "orchestra.xml").read_text()
-    assert "human-verified" in (root / "site" / "strategies" / "vwap.html").read_text()
     snap = {p.name: p.read_bytes() for p in root.iterdir() if p.is_file()}
     apply_to_folder(root)
     assert snap == {p.name: p.read_bytes() for p in root.iterdir() if p.is_file()}

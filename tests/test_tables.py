@@ -74,8 +74,8 @@ def pages(tmp_path: Path):
 def dictionary(tmp_path: Path):
     d = tmp_path / "dicts"
     d.mkdir()
-    (d / "OrchestraFIXLatest.xml").write_text(LATEST)
-    (d / "OrchestraFIX42.xml").write_text(FIX42)
+    (d / "OrchestraFIXLatest.xml").write_text(LATEST, encoding="utf-8")
+    (d / "OrchestraFIX42.xml").write_text(FIX42, encoding="utf-8")
     return load_dictionary(dictionary_path("latest", d)), d
 
 
@@ -152,9 +152,9 @@ def test_cli_writes_json_and_html_byte_identically(
     assert "fields from 2 tables" in text and "audit:" in text
     assert main([*args, "--out", str(out)]) == 0
     assert first == (out.read_bytes(), (out.parent / "audit.html").read_bytes())
-    data = json.loads(out.read_text())
+    data = json.loads(out.read_text(encoding="utf-8"))
     assert data["summary"]["facts"] == len(data["facts"]) and data["audit"]
-    html = (out.parent / "audit.html").read_text()
+    html = (out.parent / "audit.html").read_text(encoding="utf-8")
     assert "<script" not in html and "ExpiryDate" in html
 
 
@@ -261,10 +261,10 @@ def test_out_creates_parent_directories(tmp_path: Path) -> None:
     out = tmp_path / "deep" / "er" / "fields.json"
     assert main(["tables", str(path), "--source-id", ID, "--dict-dir", str(tmp_path), "--out",
                  str(out)]) == 0  # fmt: skip
-    data = json.loads(out.read_text())
+    data = json.loads(out.read_text(encoding="utf-8"))
     assert {s["section"] for s in data["sections"]} >= {"7.1 New Order - Single"}
     assert all("section" in f and "msg_type" in f for f in data["facts"])
-    assert "<script" not in (out.parent / "audit.html").read_text()
+    assert "<script" not in (out.parent / "audit.html").read_text(encoding="utf-8")
 
 
 def test_a_wrapped_name_joins_only_when_the_page_text_confirms_it() -> None:

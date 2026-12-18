@@ -35,7 +35,7 @@ DOC = """<!doctype html><html><head><title>Ignored title</title>
 @pytest.fixture
 def doc(tmp_path: Path) -> Path:
     p = tmp_path / "spec.html"
-    p.write_text(DOC)
+    p.write_text(DOC, encoding="utf-8")
     return p
 
 
@@ -86,7 +86,7 @@ def test_deterministic(doc: Path) -> None:
 
 def test_bounded_depth_and_size(tmp_path: Path) -> None:
     deep = tmp_path / "deep.html"
-    deep.write_text("<div>" * (MAX_DEPTH + 5) + "x")
+    deep.write_text("<div>" * (MAX_DEPTH + 5) + "x", encoding="utf-8")
     with pytest.raises(HtmlError, match=r"deep\.html.*nesting"):
         read_html(deep)
     with pytest.raises(HtmlError, match="could not read"):
@@ -95,9 +95,9 @@ def test_bounded_depth_and_size(tmp_path: Path) -> None:
 
 def test_empty_and_malformed(tmp_path: Path) -> None:
     p = tmp_path / "e.html"
-    p.write_text("<html><body></body></html>")
+    p.write_text("<html><body></body></html>", encoding="utf-8")
     assert read_html(p) == []
-    p.write_text("<h1>Only</h1><table><tr><td>a<td>b</table><p>unclosed <b>bold")
+    p.write_text("<h1>Only</h1><table><tr><td>a<td>b</table><p>unclosed <b>bold", encoding="utf-8")
     pages = read_html(p)
     assert pages[0].locator == "Only" and "unclosed bold" in pages[0].text
 
@@ -106,7 +106,8 @@ def test_cli_verify_accepts_html(doc: Path, tmp_path: Path) -> None:
     spec = tmp_path / "spec.json"
     spec.write_text(
         '{"ir_version": "0.1", "provider": "Acme", "sources": '
-        '[{"id": "s", "title": "T", "kind": "html"}], "strategies": []}'
+        '[{"id": "s", "title": "T", "kind": "html"}], "strategies": []}',
+        encoding="utf-8",
     )
     assert main(["verify", str(spec), "--source", f"s={doc}"]) == 0
 

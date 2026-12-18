@@ -72,10 +72,14 @@ def lib_dir(tmp_path: Path) -> Path:
         ("crest", _provider("Crest", "c", 7001, cited=False)),
     ]:
         (root / folder).mkdir(parents=True)
-        (root / folder / "spec.json").write_text(spec.model_dump_json(exclude_none=True))
-    (root / "acme" / "review.json").write_text(json.dumps([{"reason": "conflict"}]))
+        (root / folder / "spec.json").write_text(
+            spec.model_dump_json(exclude_none=True), encoding="utf-8"
+        )
+    (root / "acme" / "review.json").write_text(
+        json.dumps([{"reason": "conflict"}]), encoding="utf-8"
+    )
     (root / "broken").mkdir()
-    (root / "broken" / "spec.json").write_text("{not json")
+    (root / "broken" / "spec.json").write_text("{not json", encoding="utf-8")
     return root
 
 
@@ -155,7 +159,7 @@ def test_output_is_deterministic_and_a_symlink_out_is_skipped(
 ) -> None:
     first = json.dumps(list_specs(SpecLibrary.load([lib_dir])), sort_keys=True)
     outside = tmp_path / "elsewhere.json"
-    outside.write_text(_provider("Evil", "e", 1).model_dump_json())
+    outside.write_text(_provider("Evil", "e", 1).model_dump_json(), encoding="utf-8")
     (lib_dir / "evil").mkdir()
     (lib_dir / "evil" / "spec.json").symlink_to(outside)
     again = SpecLibrary.load([lib_dir])
@@ -169,7 +173,9 @@ def test_output_is_deterministic_and_a_symlink_out_is_skipped(
 def test_two_roots_prefix_their_name(lib_dir: Path, tmp_path: Path) -> None:
     other = tmp_path / "other"
     (other / "dash").mkdir(parents=True)
-    (other / "dash" / "spec.json").write_text(_provider("Dash", "d", 7003).model_dump_json())
+    (other / "dash" / "spec.json").write_text(
+        _provider("Dash", "d", 7003).model_dump_json(), encoding="utf-8"
+    )
     both = SpecLibrary.load([lib_dir, other])
     assert {s.path for s in both.specs} >= {"library/acme/spec.json", "other/dash/spec.json"}
 

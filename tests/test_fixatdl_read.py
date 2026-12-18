@@ -186,9 +186,9 @@ def test_wrong_root_is_rejected():
 
 def test_external_entities_are_not_resolved(tmp_path):
     secret = tmp_path / "secret.txt"
-    secret.write_text("TOP-SECRET")
+    secret.write_text("TOP-SECRET", encoding="utf-8")
     data = (
-        f'<?xml version="1.0"?><!DOCTYPE s [<!ENTITY x SYSTEM "file://{secret}">]>'
+        f'<?xml version="1.0"?><!DOCTYPE s [<!ENTITY x SYSTEM "{secret.as_uri()}">]>'
         f'<Strategies strategyIdentifierTag="847"><Description>&x;</Description>'
         f'<Strategy name="S" wireValue="1" version="1"/></Strategies>'
     ).encode()

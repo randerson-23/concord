@@ -52,7 +52,7 @@ PAGE = """<html><body>
 @pytest.fixture
 def page(tmp_path: Path) -> Path:
     p = tmp_path / "venue.html"
-    p.write_text(PAGE)
+    p.write_text(PAGE, encoding="utf-8")
     return p
 
 
@@ -134,7 +134,7 @@ def test_cli_writes_the_pipeline_outputs_and_is_byte_identical(
     snap = {p.name: p.read_bytes() for p in out.iterdir() if p.is_file()}
     main(args)
     assert snap == {p.name: p.read_bytes() for p in out.iterdir() if p.is_file()}
-    assert len(json.loads((out / "review.json").read_text())) == 2
+    assert len(json.loads((out / "review.json").read_text(encoding="utf-8"))) == 2
     # the review screen works on it
     assert main(["review", str(out)]) == 0
     assert (out / "review" / "index.html").is_file()
@@ -181,7 +181,7 @@ PAGE2 = """<html><body>
 @pytest.fixture
 def page2(tmp_path: Path) -> Path:
     p = tmp_path / "venue2.html"
-    p.write_text(PAGE2)
+    p.write_text(PAGE2, encoding="utf-8")
     return p
 
 
@@ -230,7 +230,7 @@ PAGE3 = """<html><body>
 
 def test_a_strategy_gets_only_its_own_tags_and_general_fills_gaps(tmp_path: Path) -> None:
     p = tmp_path / "v3.html"
-    p.write_text(PAGE3)
+    p.write_text(PAGE3, encoding="utf-8")
     pages = read_html(p)
     spec, review = build_algo_spec(extract_fields(pages, ID).facts, ID, kind="html")
     vwap, twap, dark = spec.strategy("VWAP"), spec.strategy("TWAP"), spec.strategy("Dark")
@@ -260,7 +260,7 @@ def test_orchestra_is_written_with_scenario_code_sets_when_strategies_differ(
     assert main(args) == 0
     xml = (out / "orchestra.xml").read_bytes()
     text = xml.decode()
-    assert "orchestra_conflict" not in (out / "review.json").read_text()
+    assert "orchestra_conflict" not in (out / "review.json").read_text(encoding="utf-8")
     # one union code set for OrdType (tag 40) and one scenario set per strategy that differs
     assert text.count('name="OrdTypeCodeSet"') == 1
     assert 'name="OrdTypeCodeSet_TWAP"' in text and 'scenario="TWAP"' in text

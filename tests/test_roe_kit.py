@@ -22,7 +22,9 @@ EXPECTED = {"fields.json", "audit.html", "roe.xml", "summary.txt", "site/index.h
 
 def _files(root: Path) -> dict[str, bytes]:
     return {
-        str(p.relative_to(root)): p.read_bytes() for p in sorted(root.rglob("*")) if p.is_file()
+        p.relative_to(root).as_posix(): p.read_bytes()
+        for p in sorted(root.rglob("*"))
+        if p.is_file()
     }
 
 
@@ -45,7 +47,7 @@ def test_old_adds_the_changes_page(tmp_path: Path) -> None:
     old = _pdf(tmp_path / "v1.pdf", V1)
     new = _pdf(tmp_path / "v2.pdf", V2)
     result = run_kit(new, tmp_path / "out", source_id="doc", old=old)
-    page = (tmp_path / "out" / "changes.html").read_text()
+    page = (tmp_path / "out" / "changes.html").read_text(encoding="utf-8")
     assert "Breaking (2)" in page and "removed from the message" in page
     assert result.breaking == 2 and "changes against v1.pdf: 4 total, 2 breaking" in result.summary
 
@@ -53,7 +55,7 @@ def test_old_adds_the_changes_page(tmp_path: Path) -> None:
 def test_a_dictionary_from_dict_dir_is_used_and_noted(tmp_path: Path) -> None:
     d = tmp_path / "dicts"
     d.mkdir()
-    (d / "OrchestraFIXLatest.xml").write_text(LATEST)
+    (d / "OrchestraFIXLatest.xml").write_text(LATEST, encoding="utf-8")
     result = run_kit(_pdf(tmp_path / "a.pdf", V1), tmp_path / "out", dict_dir=str(d))
     assert "FIX dictionary: loaded" in result.summary
     result = run_kit(_pdf(tmp_path / "b.pdf", V1), tmp_path / "o2", dict_dir=str(tmp_path / "none"))

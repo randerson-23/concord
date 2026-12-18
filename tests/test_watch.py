@@ -54,11 +54,11 @@ def _watch(cache: Path, tmp_path: Path, at: str = "2026-12-01T05:00:00Z"):
 
 
 def _state(cache: Path) -> dict:
-    return json.loads((cache / "watch.json").read_text())
+    return json.loads((cache / "watch.json").read_text(encoding="utf-8"))
 
 
 def test_fetch_stores_validators_and_text_hash(cache: Path) -> None:
-    meta = json.loads((cache / "spec" / "meta.json").read_text())
+    meta = json.loads((cache / "spec" / "meta.json").read_text(encoding="utf-8"))
     assert meta["etag"] == '"v1"' and meta["pages"] == 1 and len(meta["text_sha256"]) == 64
 
 
@@ -83,7 +83,7 @@ def test_new_bytes_with_the_same_text_are_restamped_without_history(cache, net, 
 def test_changed_text_moves_the_old_copy_to_history_and_records_an_event(
     cache, net, tmp_path
 ) -> None:
-    old = json.loads((cache / "spec" / "meta.json").read_text())["sha256"]
+    old = json.loads((cache / "spec" / "meta.json").read_text(encoding="utf-8"))["sha256"]
     net.reply = (200, "application/pdf", V2, {"etag": '"v2"'})
     (r,) = _watch(cache, tmp_path)
     assert r.status == "changed"
@@ -93,13 +93,16 @@ def test_changed_text_moves_the_old_copy_to_history_and_records_an_event(
     (event,) = _state(cache)["events"]
     assert event["status"] == "changed" and event["old_sha256"] == old
     assert event["old_pages"] == event["new_pages"] == 1 and event["id"] == "spec"
-    assert json.loads((cache / "spec" / "meta.json").read_text())["etag"] == '"v2"'
-    html = (cache / "watch.html").read_text()
+    assert json.loads((cache / "spec" / "meta.json").read_text(encoding="utf-8"))["etag"] == '"v2"'
+    html = (cache / "watch.html").read_text(encoding="utf-8")
     assert "<td>spec</td>" in html and "<td>changed</td>" in html and "<script" not in html
 
 
 def test_blocked_and_gone_leave_the_cache_untouched(cache, net, tmp_path) -> None:
-    before = (cache / "spec" / "doc.pdf").read_bytes(), (cache / "spec" / "meta.json").read_text()
+    before = (
+        (cache / "spec" / "doc.pdf").read_bytes(),
+        (cache / "spec" / "meta.json").read_text(encoding="utf-8"),
+    )
     for reply, want in [
         ((403, "text/html", b"", {}), "blocked"),
         ((200, "application/pdf", CHALLENGE, {}), "blocked"),
@@ -108,7 +111,10 @@ def test_blocked_and_gone_leave_the_cache_untouched(cache, net, tmp_path) -> Non
         net.reply = reply
         (r,) = _watch(cache, tmp_path)
         assert r.status == want
-    after = (cache / "spec" / "doc.pdf").read_bytes(), (cache / "spec" / "meta.json").read_text()
+    after = (
+        (cache / "spec" / "doc.pdf").read_bytes(),
+        (cache / "spec" / "meta.json").read_text(encoding="utf-8"),
+    )
     assert before == after and not (cache / "spec" / "history").exists()
 
 
@@ -127,9 +133,11 @@ def test_twice_with_the_same_stub_is_byte_identical(cache, net, tmp_path) -> Non
 def test_a_converted_spec_is_marked_stale_until_it_is_rebuilt(cache, net, tmp_path) -> None:
     out = tmp_path / "out" / "spec"
     out.mkdir(parents=True)
-    (out / "spec.json").write_text("{}")
-    meta = json.loads((cache / "spec" / "meta.json").read_text())
-    (out / "source.json").write_text(json.dumps({"text_sha256": meta["text_sha256"]}))
+    (out / "spec.json").write_text("{}", encoding="utf-8")
+    meta = json.loads((cache / "spec" / "meta.json").read_text(encoding="utf-8"))
+    (out / "source.json").write_text(
+        json.dumps({"text_sha256": meta["text_sha256"]}), encoding="utf-8"
+    )
     net.reply = (304, "", b"", {})
     assert _watch(cache, tmp_path)[0].stale is False  # built from the current text
     net.reply = (200, "application/pdf", V2, {})
@@ -149,7 +157,8 @@ def test_skips_and_the_cli(tmp_path: Path, net: Net, capsys) -> None:
                     {"id": "closed", "url": URL, "kind": "pdf", "use": "restricted"},
                 ]
             }
-        )
+        ),
+        encoding="utf-8",
     )
     cache = tmp_path / "cache"
     fetch_sources([SRC], cache)

@@ -111,7 +111,7 @@ def test_cli_writes_expected_files(tmp_path: Path, capsys) -> None:
     assert (out / "index.html").exists()
     for slug in strategy_slugs(spec).values():
         assert (out / "strategies" / f"{slug}.html").exists()
-    assert spec.provider is None or "<h1>" in (out / "index.html").read_text()
+    assert spec.provider is None or "<h1>" in (out / "index.html").read_text(encoding="utf-8")
 
 
 # --------------------------------------------------------------------------- change report
@@ -165,8 +165,8 @@ def test_no_diff_means_no_change_report() -> None:
 def test_change_report_is_deterministic_and_cli_writes_it(tmp_path: Path) -> None:
     old, new = _versions()
     assert render_site(new, old) == render_site(new, old)
-    (tmp_path / "old.json").write_text(old.model_dump_json(exclude_none=True))
-    (tmp_path / "new.json").write_text(new.model_dump_json(exclude_none=True))
+    (tmp_path / "old.json").write_text(old.model_dump_json(exclude_none=True), encoding="utf-8")
+    (tmp_path / "new.json").write_text(new.model_dump_json(exclude_none=True), encoding="utf-8")
     outs = []
     for name in ("a", "b"):
         out = tmp_path / name
@@ -175,7 +175,7 @@ def test_change_report_is_deterministic_and_cli_writes_it(tmp_path: Path) -> Non
         outs.append(out)
     for rel in ("changes.html", "index.html", "style.css"):
         assert (outs[0] / rel).read_bytes() == (outs[1] / rel).read_bytes()
-    css = (outs[0] / "style.css").read_text()
+    css = (outs[0] / "style.css").read_text(encoding="utf-8")
     assert "prefers-color-scheme:dark" in css
 
 

@@ -259,8 +259,8 @@ def test_report_formats_and_order():
 
 def test_cli_diff(tmp_path, capsys):
     a, b = tmp_path / "a.json", tmp_path / "b.json"
-    a.write_text(base().model_dump_json())
-    b.write_text(mutate(lambda s: s.strategies.pop(1)).model_dump_json())
+    a.write_text(base().model_dump_json(), encoding="utf-8")
+    b.write_text(mutate(lambda s: s.strategies.pop(1)).model_dump_json(), encoding="utf-8")
     assert main(["diff", str(a), str(b)]) == 0
     assert "strategy removed" in capsys.readouterr().out
     assert main(["diff", str(a), str(b), "--fail-on-breaking", "--format", "json"]) == 2
@@ -316,10 +316,11 @@ def test_strategies_sharing_wire_value_are_not_matched():
 
 def test_cli_fail_on_breaking_for_strategy_rename(tmp_path):
     a, b, c = (tmp_path / f"{n}.json" for n in "abc")
-    a.write_text(base().model_dump_json())
-    b.write_text(mutate(_rename_vwap).model_dump_json())
+    a.write_text(base().model_dump_json(), encoding="utf-8")
+    b.write_text(mutate(_rename_vwap).model_dump_json(), encoding="utf-8")
     c.write_text(
-        mutate(lambda s: (_rename_vwap(s), s.strategies[0].parameters.pop())).model_dump_json()
+        mutate(lambda s: (_rename_vwap(s), s.strategies[0].parameters.pop())).model_dump_json(),
+        encoding="utf-8",
     )
     assert main(["diff", str(a), str(b), "--fail-on-breaking"]) == 0
     assert main(["diff", str(a), str(c), "--fail-on-breaking"]) == 2
@@ -454,8 +455,8 @@ def test_changed_source_is_not_drift() -> None:
 def test_same_citations_are_quiet_and_output_shows_in_text_and_json(capsys, tmp_path) -> None:
     assert _prov(diff_specs(_cited(), _cited(), provenance=True)) == []
     old, new = tmp_path / "old.json", tmp_path / "new.json"
-    old.write_text(_cited(page=3).model_dump_json(exclude_none=True))
-    new.write_text(_cited(page=9).model_dump_json(exclude_none=True))
+    old.write_text(_cited(page=3).model_dump_json(exclude_none=True), encoding="utf-8")
+    new.write_text(_cited(page=9).model_dump_json(exclude_none=True), encoding="utf-8")
     assert main(["diff", str(old), str(new)]) == 0
     assert "No differences." in capsys.readouterr().out
     assert main(["diff", str(old), str(new), "--provenance"]) == 0

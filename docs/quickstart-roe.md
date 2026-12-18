@@ -12,6 +12,18 @@ uv run concord roe /path/to/your-spec.pdf --out out/
 open out/site/index.html          # or xdg-open on Linux
 ```
 
+### On Windows (PowerShell)
+
+```powershell
+git pull                                   # or: git clone <repository>; cd concord
+uv sync
+uv run concord roe "C:\path\to\your-spec.pdf" --out out
+start out\site\index.html
+```
+
+Tip: in File Explorer, Shift + right-click the PDF and choose **Copy as path**, then paste it between the
+quotes. Concord reads and writes UTF-8 on every platform, so curly quotes in your PDF are kept as they are.
+
 Optional:
 
 - `--source-id acme-fix` names the document in citations (default: the file name).

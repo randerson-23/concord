@@ -292,7 +292,8 @@ def test_cli_reports_orchestra_errors(tmp_path, capsys) -> None:
         _two(
             Parameter(name="Alpha", type=ParamType.INT, fix_tag=7001),
             Parameter(name="Beta", type=ParamType.INT, fix_tag=7001),
-        ).model_dump_json(exclude_none=True)
+        ).model_dump_json(exclude_none=True),
+        encoding="utf-8",
     )
     assert main(["convert", str(src), "--to", "orchestra"]) == 1
     assert "tag 7001" in capsys.readouterr().err

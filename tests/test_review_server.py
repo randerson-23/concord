@@ -31,11 +31,11 @@ def _post(root: Path, path: str, **fields: str):
 
 
 def _cards(root: Path) -> list[str]:
-    return card_ids(json.loads((root / "review.json").read_text()))
+    return card_ids(json.loads((root / "review.json").read_text(encoding="utf-8")))
 
 
 def _decisions(root: Path) -> dict:
-    return json.loads((root / "decisions.json").read_text())
+    return json.loads((root / "decisions.json").read_text(encoding="utf-8"))
 
 
 def test_page_has_a_form_per_card_and_escapes(folder: Path) -> None:  # noqa: F811
@@ -101,7 +101,7 @@ def test_token_host_size_and_unknown_routes(folder: Path) -> None:  # noqa: F811
 
 def test_paths_cannot_leave_the_folder(folder: Path, tmp_path: Path) -> None:  # noqa: F811
     secret = tmp_path / "secret.txt"
-    secret.write_text("top secret")
+    secret.write_text("top secret", encoding="utf-8")
     (folder / "site" / "leak").symlink_to(secret)
     for rel in ("../review.json", "../../secret.txt", "leak", "%2e%2e/review.json"):
         status, _, body = _req(folder, "GET", f"/site/{rel}?t={TOKEN}")
@@ -112,7 +112,7 @@ def test_paths_cannot_leave_the_folder(folder: Path, tmp_path: Path) -> None:  #
 
 
 def test_apply_rebuilds_and_a_second_apply_is_byte_identical(folder: Path) -> None:  # noqa: F811
-    items = json.loads((folder / "review.json").read_text())
+    items = json.loads((folder / "review.json").read_text(encoding="utf-8"))
     lint = _cards(folder)[next(i for i, it in enumerate(items) if it["reason"] == "lint_error")]
     _post(folder, "/decide", card=lint, decision="accept", reviewer="ryan")
     before = (folder / "spec.json").read_bytes()

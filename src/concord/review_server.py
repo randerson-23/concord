@@ -57,7 +57,9 @@ def _page(root: Path, token: str) -> Response:
     items, pages, spec = load_context(root)
     decisions = _read_decisions(root)
     applied_file = root / "applied.json"
-    applied = json.loads(applied_file.read_text()) if applied_file.is_file() else None
+    applied = (
+        json.loads(applied_file.read_text(encoding="utf-8")) if applied_file.is_file() else None
+    )
     reviewers = [d.get("reviewer", "") for d in decisions.values() if isinstance(d, dict)]
     live = {
         "token": token,

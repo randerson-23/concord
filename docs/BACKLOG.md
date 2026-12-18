@@ -630,6 +630,32 @@ Every item must leave `uv run ruff check .`, `uv run ruff format --check .` and
     Done (D53): `concord demo saxo`. Follow-ups: 41 (table spec takes a standard tag's type from the FIX
     dictionary when the table states none: it would clear the 19 lint findings the demo shows) and a
     `--fetch` check on a clean machine.
+42. `done 2026-12-18` **Windows works: UTF-8 everywhere, and CI on Windows with Python 3.14 (do before 41).**
+    (Added 2026-12-18.) The owner runs Concord on Windows (PowerShell 5.1, CPython 3.14.3, via
+    `uv`), and CI runs only Ubuntu with 3.11. The PM grep found **15** `read_text()`/`write_text()`
+    calls with no `encoding=`. For example: `cli.py:102` loads `spec.json`, `extract.py:136` and
+    `:220` read and write recorded responses, `review.py:254` and `review_server.py:60`. On Windows
+    these default to cp1252, so any spec with a curly quote (`Req’d`, which D38 sees in real PDFs)
+    mis-reads or raises `UnicodeDecodeError`.
+    Do this:
+    - Pass `encoding="utf-8"` to every text read and write in `src/` (also `open()` in text mode
+      and `Path.open`).
+    - Add a ruff rule or a tiny test that fails on a new call without it: ruff's `PLW1514`
+      (`unspecified-encoding`) if available in the pinned ruff, else a test that greps `src/`.
+    - CI: make `ci.yml` a matrix of `ubuntu-latest` with 3.11 and `windows-latest` with 3.14,
+      same steps. Fix whatever breaks: path separators in expected output, `\r\n` in
+      byte-identical checks (write with `newline="\n"` where outputs must be byte-identical),
+      and `os.replace` versus open files in the atomic writes.
+    - `docs/quickstart-roe.md`: add a short PowerShell block (clone or `git pull`, `uv run concord
+      roe "<path>" --out out`, `start out\site\index.html`) and the tip "Shift + right-click,
+      Copy as path".
+    Acceptance:
+    - CI is green on both legs.
+    - A test writes a spec whose descriptions hold `’` and `é`, round-trips it through `load`,
+      FIXatdl, Orchestra and site with `PYTHONUTF8=0`, and gets identical bytes.
+    - The lint guard is in place. No new dependency (ruff is already a dev dependency).
+    Done (D54): see DECISIONS. CI is green on `ubuntu-latest` 3.11 and `windows-latest` 3.14. Follow-up:
+    none known; the owner should try the PowerShell block in `docs/quickstart-roe.md` on their machine.
 41. `todo` **Table spec: a standard tag with no stated type takes its type from the FIX dictionary.**
     (Added 2026-12-17.) The demo's lint shows 19 findings, all tag 775 BookingType: Saxo's table gives no
     type, `build_algo_spec` defaults to String, the dictionary says int. For a tag the FIX dictionary

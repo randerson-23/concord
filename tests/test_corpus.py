@@ -58,7 +58,7 @@ def test_pdf_is_fetched_with_meta(tmp_path: Path, net: FakeNet) -> None:
     results = fetch_sources([_src("good-pdf")], tmp_path)
     assert _status(results) == {"good-pdf": "fetched"}
     assert (tmp_path / "good-pdf" / "doc.pdf").read_bytes() == PDF
-    meta = json.loads((tmp_path / "good-pdf" / "meta.json").read_text())
+    meta = json.loads((tmp_path / "good-pdf" / "meta.json").read_text(encoding="utf-8"))
     assert meta["sha256"] == hashlib.sha256(PDF).hexdigest()
     assert meta["bytes"] == len(PDF) and meta["url"] == "https://example.com/good-pdf"
     assert meta["id"] == "good-pdf" and meta["kind"] == "pdf" and meta["fetched_at"]
@@ -112,7 +112,7 @@ def test_an_existing_document_without_meta_gets_meta(tmp_path: Path, net: FakeNe
     doc.parent.mkdir()
     doc.write_bytes(PDF)
     assert _status(fetch_sources([_src("old")], tmp_path)) == {"old": "cached"}
-    meta = json.loads((doc.parent / "meta.json").read_text())
+    meta = json.loads((doc.parent / "meta.json").read_text(encoding="utf-8"))
     assert meta["sha256"] == hashlib.sha256(PDF).hexdigest()
     assert net.calls == []
 
@@ -141,7 +141,10 @@ def test_plan_sizes_pdf_and_html(tmp_path: Path, net: FakeNet) -> None:
 
 def _sources_file(tmp_path: Path) -> Path:
     path = tmp_path / "sources.yaml"
-    path.write_text(yaml.safe_dump({"sources": [_src("good-pdf"), _src("x", use="restricted")]}))
+    path.write_text(
+        yaml.safe_dump({"sources": [_src("good-pdf"), _src("x", use="restricted")]}),
+        encoding="utf-8",
+    )
     return path
 
 
@@ -158,7 +161,7 @@ def test_cli_fetch_and_plan(tmp_path: Path, net: FakeNet, capsys) -> None:
 
 def test_load_sources_rejects_a_bad_file(tmp_path: Path) -> None:
     bad = tmp_path / "bad.yaml"
-    bad.write_text("not: a list")
+    bad.write_text("not: a list", encoding="utf-8")
     with pytest.raises(CorpusError, match="top-level 'sources' list"):
         load_sources(bad)
     assert len(load_sources(_sources_file(tmp_path))) == 2

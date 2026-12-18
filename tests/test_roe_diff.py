@@ -132,7 +132,7 @@ def test_cli_diff_dispatches_on_roe_files_and_tables_diff(pdfs, tmp_path: Path, 
                  "--fail-on-breaking"]) == 2  # fmt: skip
     text = capsys.readouterr().out
     assert "was:" in text and "now:" in text and "4 change(s)" in text
-    page = html.read_text()
+    page = html.read_text(encoding="utf-8")
     assert "Breaking (2)" in page and "<script" not in page
     assert main(["tables-diff", str(pdfs[0]), str(pdfs[0]), "--source-id", ID]) == 0
     assert "No differences." in capsys.readouterr().out
@@ -166,10 +166,10 @@ def test_watch_writes_the_changes_page_and_the_breaking_count(
         [src], cache, out_root=tmp_path / "out", now=lambda: "2026-12-05T05:00:00Z"
     )
     assert result.status == "changed"
-    state = json.loads((cache / "watch.json").read_text())
+    state = json.loads((cache / "watch.json").read_text(encoding="utf-8"))
     info = state["sources"]["spec"]
     assert info["breaking"] == 2 and info["changes_page"].startswith("spec/changes-")
     page = cache / info["changes_page"]
-    assert page.is_file() and "removed from the message" in page.read_text()
+    assert page.is_file() and "removed from the message" in page.read_text(encoding="utf-8")
     assert state["events"][0]["breaking"] == 2
-    assert f'href="{info["changes_page"]}"' in (cache / "watch.html").read_text()
+    assert f'href="{info["changes_page"]}"' in (cache / "watch.html").read_text(encoding="utf-8")

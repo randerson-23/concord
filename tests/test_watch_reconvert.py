@@ -48,8 +48,10 @@ def _param(name: str, tag: int, quote: str, required: bool = False) -> dict:
 
 def _record(path: Path, strategies: list[dict]) -> Path:
     path.mkdir(parents=True)
-    (path / "page-1.json").write_text(json.dumps({"strategies": strategies}))
-    (path / "page-1.usage.json").write_text(json.dumps({"input_tokens": 50, "output_tokens": 11}))
+    (path / "page-1.json").write_text(json.dumps({"strategies": strategies}), encoding="utf-8")
+    (path / "page-1.usage.json").write_text(
+        json.dumps({"input_tokens": 50, "output_tokens": 11}), encoding="utf-8"
+    )
     return path
 
 
@@ -79,11 +81,11 @@ def _world(tmp: Path, monkeypatch):
     cache, out = tmp / "cache", tmp / "out"
     fetch_sources([SRC], cache)
     sources = tmp / "sources.yaml"
-    sources.write_text(yaml.safe_dump({"sources": [SRC]}))
+    sources.write_text(yaml.safe_dump({"sources": [SRC]}), encoding="utf-8")
     dicts = tmp / "dicts"
     dicts.mkdir()
-    (dicts / "OrchestraFIXLatest.xml").write_text(LATEST)
-    (dicts / "OrchestraFIX42.xml").write_text(FIX42)
+    (dicts / "OrchestraFIXLatest.xml").write_text(LATEST, encoding="utf-8")
+    (dicts / "OrchestraFIX42.xml").write_text(FIX42, encoding="utf-8")
     rec1 = _record(tmp / "rec1", [_vwap(_param("MaxPct", 9001, "MaxPct is tag 9001")), DARK])
     rec2 = _record(
         tmp / "rec2",
@@ -131,19 +133,19 @@ def test_a_changed_prose_spec_is_reconverted_and_the_breaking_changes_reported(
     assert r.status == "changed" and r.detail == "reconverted: 2 breaking, 0 additive"
     pages = sorted(p.name for p in (out / "spec").glob("changes-*.json"))
     assert len(pages) == 1
-    report = json.loads((out / "spec" / pages[0]).read_text())
+    report = json.loads((out / "spec" / pages[0]).read_text(encoding="utf-8"))
     kinds = sorted(c["kind"] for c in report["changes"] if c["severity"] == "breaking")
     assert kinds == ["parameter_added_required", "strategy_removed"]
-    new = json.loads((out / "spec" / "spec.json").read_text())
+    new = json.loads((out / "spec" / "spec.json").read_text(encoding="utf-8"))
     assert [p["name"] for p in new["strategies"][0]["parameters"]] == ["MaxPct", "Urgency"]
     (old8,) = [p.name for p in (out / "spec" / "history").iterdir()]
-    old = json.loads((out / "spec" / "history" / old8 / "spec.json").read_text())
+    old = json.loads((out / "spec" / "history" / old8 / "spec.json").read_text(encoding="utf-8"))
     assert [s["name"] for s in old["strategies"]] == ["VWAP", "Dark"]
-    info = json.loads((cache / "watch.json").read_text())["sources"]["spec"]
+    info = json.loads((cache / "watch.json").read_text(encoding="utf-8"))["sources"]["spec"]
     assert info["breaking"] == 2 and info["additive"] == 0
     assert info["reconvert"]["input_tokens"] == 50 and info["reconvert"]["output_tokens"] == 11
     assert "replayed" in info["reconvert"]["baseline"]
-    html = (cache / "watch.html").read_text()
+    html = (cache / "watch.html").read_text(encoding="utf-8")
     assert f'href="{info["changes_page"]}"' in html and not info["stale"]
 
 
@@ -158,7 +160,9 @@ def test_a_source_over_the_cap_is_skipped_and_reported(tmp_path: Path, monkeypat
     (r,), _, out = _go(tmp_path, monkeypatch, cap=1)
     assert r.status == "changed" and "reconvert skipped" in r.detail and "cap of 1" in r.detail
     assert not (out / "spec" / "history").exists()  # the old output stays where it was
-    assert len(json.loads((out / "spec" / "spec.json").read_text())["strategies"]) == 2
+    assert (
+        len(json.loads((out / "spec" / "spec.json").read_text(encoding="utf-8"))["strategies"]) == 2
+    )
 
 
 def test_a_failed_live_run_restores_the_old_output_and_is_not_retried(
@@ -172,7 +176,7 @@ def test_a_failed_live_run_restores_the_old_output_and_is_not_retried(
 
     (r,), _, out = _go(tmp_path, monkeypatch, factory=boom)
     assert "reconvert failed: RuntimeError" in r.detail and calls == ["spec"]
-    spec = json.loads((out / "spec" / "spec.json").read_text())
+    spec = json.loads((out / "spec" / "spec.json").read_text(encoding="utf-8"))
     assert [s["name"] for s in spec["strategies"]] == ["VWAP", "Dark"]  # nothing was lost
     assert not (out / "spec" / "history").exists()
 

@@ -251,7 +251,11 @@ def load_context(
     """Items, source pages (if the document can be found) and the extracted spec of a folder."""
     items = load_items(root)
     spec_file = root / "spec.json"
-    spec = AlgoSpec.model_validate_json(spec_file.read_text()) if spec_file.is_file() else None
+    spec = (
+        AlgoSpec.model_validate_json(spec_file.read_text(encoding="utf-8"))
+        if spec_file.is_file()
+        else None
+    )
     pages = None
     src = Path(source) if source else None
     info = root / "source.json"
