@@ -117,7 +117,9 @@ def test_output_is_independent_of_order_and_deterministic(tmp_path: Path) -> Non
     write_library(entries, tmp_path / "a")
     write_library(list(reversed(entries)), tmp_path / "b")
     snap = lambda root: {  # noqa: E731
-        str(p.relative_to(root)): p.read_bytes() for p in sorted(root.rglob("*")) if p.is_file()
+        p.relative_to(root).as_posix(): p.read_bytes()
+        for p in sorted(root.rglob("*"))
+        if p.is_file()
     }
     assert snap(tmp_path / "a") == snap(tmp_path / "b")
 
