@@ -292,3 +292,56 @@ def test_a_name_clash_on_one_tag_still_stops_orchestra(tmp_path: Path) -> None:
     spec = AlgoSpec(strategy_identifier_tag=847, strategies=[strat("A", "X"), strat("B", "Y")])
     with pytest.raises(OrchestraError, match="5001"):
         write_orchestra(spec)
+
+
+# --------------------------------------------------------------------------- types (D55)
+
+PAGE_TYPES = """<html><body>
+<h2>General</h2>
+<table>
+<tr><th>Tag No.</th><th>Tag Name</th><th>Supported values</th></tr>
+<tr><td>847</td><td>TargetStrategy</td><td>'1' = VWAP</td></tr>
+</table>
+<h2>VWAP</h2>
+<table>
+<tr><th>Tag No.</th><th>Tag Name</th><th>Supported values</th></tr>
+<tr><td>40</td><td>OrdType</td><td>'1' = Market '2' = Limit</td></tr>
+<tr><td>126</td><td>ExpireTime</td><td>Optional</td></tr>
+<tr><td>12345</td><td>Custom</td><td>Optional</td></tr>
+</table>
+<table>
+<tr><th>Tag No.</th><th>Tag Name</th><th>Type</th></tr>
+<tr><td>38</td><td>OrderQty</td><td>Integer</td></tr>
+</table>
+</body></html>"""
+
+
+def test_a_standard_tag_with_no_stated_type_takes_the_dictionary_type(tmp_path: Path) -> None:
+    from test_lint import LATEST
+
+    from concord.fixdict import load_dictionary
+    from concord.ir import ParamType
+    from concord.lint import lint_spec
+
+    p = tmp_path / "types.html"
+    p.write_text(PAGE_TYPES, encoding="utf-8")
+    d = tmp_path / "OrchestraFIXLatest.xml"
+    d.write_text(LATEST, encoding="utf-8")
+    dictionary = load_dictionary(d)
+    facts = extract_fields(read_html(p), ID).facts
+
+    typed: list[str] = []
+    spec, _ = build_algo_spec(facts, ID, kind="html", dictionary=dictionary, typed=typed)
+    by = {x.name: x.type for x in spec.strategy("VWAP").parameters}
+    assert by["OrdType"] is ParamType.CHAR and by["ExpireTime"] is ParamType.UTC_TIMESTAMP
+    assert by["OrderQty"] is ParamType.INT  # the table states Integer; the dictionary says Qty
+    assert by["Custom"] is ParamType.STRING  # not a standard tag: stays String
+    assert typed == ["40 OrdType: char", "126 ExpireTime: UTCTimestamp"]
+    assert [f for f in lint_spec(spec, dictionary) if "conflicts" in f.message] == []
+    again, _ = build_algo_spec(facts, ID, kind="html", dictionary=dictionary)
+    assert again.model_dump_json() == spec.model_dump_json()
+
+    plain, _ = build_algo_spec(facts, ID, kind="html")  # no dictionary: today's behaviour
+    assert {x.name: x.type for x in plain.strategy("VWAP").parameters}[
+        "OrdType"
+    ] is ParamType.STRING

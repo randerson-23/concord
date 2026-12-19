@@ -29,9 +29,9 @@ Numbers below are from the real run on 2026-12-17.
    and a "human-verified" mark where a person decided.
 6. **FIXatdl and FIX Orchestra** (`merge/strategies.xml`, `merge/orchestra.xml`). The machine-readable
    files a trading system loads.
-7. **Lint** (`lint.txt`). Standard tags are checked against the FIX dictionary. It reports 19 findings, all
-   tag 775 (`BookingType`): Saxo's table states no type, Concord defaulted to text, and the dictionary says
-   integer. A reviewer would fix this once.
+7. **Lint** (`lint.txt`). Standard tags are checked against the FIX dictionary: 0 errors, 0 warnings. Where
+   Saxo's table states no type for a standard tag (for example 775 `BookingType`), Concord takes the type
+   from the FIX dictionary; custom tags stay text.
 
 ## What Concord refused to guess
 

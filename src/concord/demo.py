@@ -112,12 +112,17 @@ def build_demo(out: str | Path, inp: DemoInputs) -> dict[str, Any]:
     check_inputs(inp)
     root = Path(out)
     with no_network():
+        try:
+            wanted = load_dictionary(dictionary_path("latest", inp.dict_dir))
+        except (ValueError, OSError):
+            wanted = None
         tag_pages = _pages(inp.tags_doc)
         table, table_items = build_algo_spec(
             extract_fields(tag_pages, inp.tags_id).facts,
             inp.tags_id,
             kind="html" if inp.tags_doc.suffix.lower() in (".html", ".htm") else "pdf",
             provider=inp.provider,
+            dictionary=wanted,
         )
         _spec_folder(root / "tables", table, table_items)
 
@@ -145,10 +150,6 @@ def build_demo(out: str | Path, inp: DemoInputs) -> dict[str, Any]:
 
         lint_note = "lint skipped: the FIX dictionary is not in the cache"
         text = lint_note + "\n"
-        try:
-            wanted = load_dictionary(dictionary_path("latest", inp.dict_dir))
-        except (ValueError, OSError):
-            wanted = None
         if wanted is not None:
             findings = lint_spec(final, wanted, None)
             errors = sum(1 for f in findings if f.severity == "error")

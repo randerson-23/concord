@@ -6,12 +6,10 @@
 
 ## Last run
 
-**2026-12-18 (daily firing) — Windows support (backlog 42, D54).** Worker made every text read and write name
-UTF-8 (a curly quote in a spec no longer breaks on Windows), made the command line print UTF-8, added a lint rule
-so it cannot regress, and added a test that runs the tool with ASCII defaults and requires identical output. CI
-now runs two legs, Ubuntu with Python 3.11 and Windows with Python 3.14, and both pass. The PowerShell steps are in
-`docs/quickstart-roe.md`. No new dependency. Next: 41, the table spec takes a standard tag's type from the FIX
-dictionary.
+**2026-12-19 (daily firing) — right types for standard tags (backlog 41, D55).** Worker made the table reader take a
+standard tag's type from the FIX dictionary when the broker's table states none (a stated type still wins; custom
+tags stay text). On Saxo that fixed 5 tags, and the demo's lint went from 19 errors to 0. The command line says
+which tags were typed this way. No new dependency. No item in the backlog is `todo` now; the PM sets the next.
 
 ## Needs owner
 
