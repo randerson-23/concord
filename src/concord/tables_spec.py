@@ -15,6 +15,7 @@ from collections.abc import Sequence
 from dataclasses import replace
 
 from concord.extract import ReviewItem
+from concord.fixdict import FixDictionary
 from concord.ir import (
     AlgoSpec,
     EnumValue,
@@ -23,7 +24,8 @@ from concord.ir import (
     SourceDocument,
     Strategy,
 )
-from concord.orchestra import sanitize_name
+from concord.lint import STANDARD_TAGS
+from concord.orchestra import datatype_name, sanitize_name
 from concord.tables import EnumFact, FieldFact
 
 _NONALNUM = re.compile(r"[^a-z0-9]")
@@ -49,13 +51,41 @@ def _forms(label: str) -> set[str]:
     return {f for f in out if f}
 
 
-def _type(fact: FieldFact) -> ParamType:
+def _stated_type(fact: FieldFact) -> ParamType | None:
+    """The type the table states: a Type column, else an ``(Integer)``-style hint in its text."""
     key = re.sub(r"\[.*?\]|\W", "", fact.type or "").lower()
     if key in _BY_KEY:
         return _BY_KEY[key]
     text = " ".join(filter(None, [fact.type, fact.description, fact.citation.quote]))
     for pattern, ptype in _HINTS:
         if pattern.search(text):
+            return ptype
+    return None
+
+
+def _from_datatype(name: str) -> ParamType | None:
+    """A FIX dictionary datatype name (``int``, ``Qty``, ``UTCTimestamp``) as a ``ParamType``."""
+    wanted = name.lower()
+    for ptype in ParamType:
+        if wanted in (datatype_name(ptype).lower(), ptype.value.lower()):
+            return ptype
+    return None
+
+
+def _type(
+    fact: FieldFact, dictionary: FixDictionary | None = None, taken: list[str] | None = None
+) -> ParamType:
+    """Stated type first; else, for a standard tag, the FIX dictionary's; else String (D55)."""
+    stated = _stated_type(fact)
+    if stated is not None:
+        return stated
+    if dictionary is not None and fact.tag in STANDARD_TAGS:
+        theirs = dictionary.base_type(fact.tag)
+        ptype = _from_datatype(theirs) if theirs else None
+        if ptype is not None:
+            note = f"{fact.tag} {dictionary.fields[fact.tag].name}: {theirs}"
+            if taken is not None and note not in taken:
+                taken.append(note)
             return ptype
     return ParamType.STRING
 
@@ -71,7 +101,12 @@ def _identifier(facts: Sequence[FieldFact]) -> FieldFact | None:
     return None
 
 
-def _parameter(f: FieldFact, taken: set[str]) -> Parameter:
+def _parameter(
+    f: FieldFact,
+    taken: set[str],
+    dictionary: FixDictionary | None = None,
+    typed: list[str] | None = None,
+) -> Parameter:
     base = sanitize_name(f.name or f"Tag{f.tag}", "P")
     name, n = base, 2
     while name in taken:
@@ -85,7 +120,7 @@ def _parameter(f: FieldFact, taken: set[str]) -> Parameter:
             enums.append(EnumValue(wire_value=e.value, label=e.meaning, citations=[e.citation]))
     return Parameter(
         name=name,
-        type=_type(f),
+        type=_type(f, dictionary, typed),
         fix_tag=f.tag,
         required=bool(f.required),
         description=f.description,
@@ -119,9 +154,19 @@ def _with_definition(own: FieldFact, base: FieldFact | None) -> FieldFact:
 
 
 def build_algo_spec(
-    facts: Sequence[FieldFact], source_id: str, *, kind: str = "pdf", provider: str | None = None
+    facts: Sequence[FieldFact],
+    source_id: str,
+    *,
+    kind: str = "pdf",
+    provider: str | None = None,
+    dictionary: FixDictionary | None = None,
+    typed: list[str] | None = None,
 ) -> tuple[AlgoSpec, list[ReviewItem]]:
-    """An ``AlgoSpec`` and review items from the facts of a tabular algo document."""
+    """An ``AlgoSpec`` and review items from the facts of a tabular algo document.
+
+    With a FIX ``dictionary``, a standard tag whose table states no type takes the dictionary's
+    (D55); each such choice is appended to ``typed`` as ``"775 BookingType: int"``.
+    """
     review: list[ReviewItem] = []
     ident = _identifier(facts)
     spec = AlgoSpec(
@@ -202,7 +247,7 @@ def build_algo_spec(
             if f.tag in facts_by_tag and heading is not None:
                 continue  # first row of a tag in the section wins
             facts_by_tag[f.tag] = _with_definition(f, defs.get(f.tag))
-        params = [_parameter(f, taken) for f in facts_by_tag.values()]
+        params = [_parameter(f, taken, dictionary, typed) for f in facts_by_tag.values()]
         spec.strategies.append(
             Strategy(
                 name=name,

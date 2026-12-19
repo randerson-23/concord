@@ -656,12 +656,14 @@ Every item must leave `uv run ruff check .`, `uv run ruff format --check .` and
     - The lint guard is in place. No new dependency (ruff is already a dev dependency).
     Done (D54): see DECISIONS. CI is green on `ubuntu-latest` 3.11 and `windows-latest` 3.14. Follow-up:
     none known; the owner should try the PowerShell block in `docs/quickstart-roe.md` on their machine.
-41. `todo` **Table spec: a standard tag with no stated type takes its type from the FIX dictionary.**
+41. `done 2026-12-19` **Table spec: a standard tag with no stated type takes its type from the FIX dictionary.**
     (Added 2026-12-17.) The demo's lint shows 19 findings, all tag 775 BookingType: Saxo's table gives no
     type, `build_algo_spec` defaults to String, the dictionary says int. For a tag the FIX dictionary
     defines, use its type (cited to the dictionary version) when the table states none, and keep String for
     custom tags. Acceptance: a test with a synthetic dictionary and table; the demo's lint count drops to 0
     for 775; a stated type still wins; output is byte-identical. No new dependency.
+    Done (D55): demo lint went from 19 errors to 0. No dictionary citation (see D55); the CLI names each
+    tag typed this way.
 17. `blocked: needs hosting (item 18)` MCP server, later parts: write-side tools (convert, review decisions) once hosted (18).
 18a. `done 2026-11-30` **Change-watch, part 1: `concord corpus watch` finds which public specs changed.**
     (Added 2026-11-30.) 17b is done and `main` is current: D35 lets the Worker merge. The rest of

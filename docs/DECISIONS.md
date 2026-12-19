@@ -750,3 +750,20 @@ descriptions and quotes. **CI:** `ci.yml` is a matrix, `ubuntu-latest` with 3.11
 3.14; `.gitattributes` pins `eol=lf`. The first Windows run found two test-only problems (a `file://` URI built
 from a backslash path, now `Path.as_uri()`, and `str(relative_to)` keys, now `as_posix()`); the library had
 no Windows-specific failure beyond the encodings. No new dependency.
+
+## D55 · 2026-12-19 · A standard tag the table gives no type takes its type from the FIX dictionary
+
+`build_algo_spec(..., dictionary=None, typed=None)`: a parameter's type is the type the table **states** (a Type
+column, or an `(Integer)`, `(Decimal)`, `(Boolean)` hint in its text) first; else, for a standard tag (1 to
+4999) the dictionary defines, the dictionary's datatype (the code set's type for a code-set field), mapped by
+name to `ParamType`; else String (custom tags, tags the dictionary lacks, and datatypes with no `ParamType`).
+A stated type always wins, even against the dictionary. `concord tables --to spec` loads the dictionary chosen by
+`--fix-version` and `--dict-dir` (without one it prints a note and keeps String), and prints each tag typed this
+way, for example `775 BookingType: int`; `concord demo saxo` does the same. **No dictionary citation:** the
+type is a fact about the FIX standard, not about the broker's document, and `verify` can only check quotes
+against pages of the cited document, so a dictionary citation would always read as unverifiable; the table
+row still carries the citation for the tag and name, and the choice is reproducible from the dictionary
+version named in the output. **Local check (2026-12-19, cached Saxo):** 5 tags typed from FIX Latest (167
+SecurityType, 775 BookingType, 40 OrdType, 59 TimeInForce, 848 TargetStrategyParameters); the demo's lint went
+from 19 errors (all tag 775) to 0 errors and 0 warnings; output is byte-identical over two runs. No new
+dependency.

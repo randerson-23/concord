@@ -570,7 +570,24 @@ def main(argv: list[str] | None = None) -> int:
                 if not args.out:
                     raise ValueError("--to spec needs --out DIR")
                 kind = "html" if _is_html(args.source) else "pdf"
-                algo, items = build_algo_spec(report.facts, args.source_id, kind=kind)
+                try:
+                    wanted = load_dictionary(dictionary_path(args.fix_version, args.dict_dir))
+                except ValueError as exc:  # no dictionary: types the table omits stay String
+                    print(
+                        f"note: types left as String where a table omits them: {exc}",
+                        file=sys.stderr,
+                    )
+                    wanted = None
+                typed: list[str] = []
+                algo, items = build_algo_spec(
+                    report.facts, args.source_id, kind=kind, dictionary=wanted, typed=typed
+                )
+                if typed:
+                    print(
+                        f"types from the FIX dictionary ({wanted.label}) where the table states "
+                        f"none: {'; '.join(typed)}",
+                        file=sys.stderr,
+                    )
                 root = Path(args.out)
                 root.mkdir(parents=True, exist_ok=True)
                 problem = write_outputs(root, algo)
