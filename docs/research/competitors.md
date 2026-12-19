@@ -91,3 +91,19 @@ allow it (NYSE, Quod, CommanderFX so far). For the rest, the product is the **to
 on documents it is licensed to use** (internal business purposes): a local, no-network converter.
 This favours selling the tool and the review screen over hosting third-party content. See STATUS
 Needs owner 10.
+
+## 2026-12-19 (scheduled competitive check)
+
+- Still no AI or PDF → FIXatdl/Orchestra converter found ("AI convert broker algo specification PDF to
+  FIXatdl OR Orchestra December 2026"). Trade press still frames the problem as vendors hand-translating
+  Word/PDF specs into FIXatdl. <https://globaltrading.net/fixatdl-changing-the-landscape-of-strategy-trading/2>
+- **Orchestra 1.1:** the EMEA 2026 deck lists RC1 and RC2 published and RC3 due for public comment. It is
+  not final, so D17 (write 1.0) stands; re-check at the next pass.
+  <https://cdnws.fixtrading.org/wp-content/uploads/2026/03/EMEA-2026-Orchestra-Update.pdf>
+- FIX's own RoE tools are unchanged: Orchestra Server (member-only, builds Orchestra XML plus a PDF), Playlist
+  and Orchimate. They all start from Orchestra, not from an existing PDF.
+- **Channel idea:** FIXSIM's "Algo Tickets" (user guide updated 2026-08-13) renders an uploaded broker
+  FIXatdl 1.0/1.1 file as a live ticket and flags what it cannot act on. It is a free-standing third-party
+  check that Concord's FIXatdl output renders, and a possible partner. Not acted on; no outreach without the
+  owner. <https://www.fixsim.com/userguide/algotickets>
+- Next check: 2027-01-02.
