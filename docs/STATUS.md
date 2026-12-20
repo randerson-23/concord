@@ -6,10 +6,11 @@
 
 ## Last run
 
-**2026-12-19 (daily firing) — right types for standard tags (backlog 41, D55).** Worker made the table reader take a
-standard tag's type from the FIX dictionary when the broker's table states none (a stated type still wins; custom
-tags stay text). On Saxo that fixed 5 tags, and the demo's lint went from 19 errors to 0. The command line says
-which tags were typed this way. No new dependency. No item in the backlog is `todo` now; the PM sets the next.
+**2026-12-20 (daily firing) — a local page to upload a PDF (backlog 43, D56).** Worker added `concord app`: it opens a
+page in your browser on your own computer, you choose a PDF and whether it is a broker algo spec or rules of
+engagement, and it converts it there and then, offline, with the same code as the command line (the spec is
+byte-for-byte the same). Uploads stay in a `concord-app` folder. It refuses a wrong token, a wrong host, anything over
+50 MiB, a non-PDF and a file name with folders. Try it: `uv run concord app`. No new dependency.
 
 ## Needs owner
 

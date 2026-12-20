@@ -656,6 +656,59 @@ Every item must leave `uv run ruff check .`, `uv run ruff format --check .` and
     - The lint guard is in place. No new dependency (ruff is already a dev dependency).
     Done (D54): see DECISIONS. CI is green on `ubuntu-latest` 3.11 and `windows-latest` 3.14. Follow-up:
     none known; the owner should try the PowerShell block in `docs/quickstart-roe.md` on their machine.
+43. `done 2026-12-20` **`concord app`: a local page where you pick a PDF and get the converted spec, offline.**
+    (Added 2026-12-20.) The owner asked on 2026-12-19 for "an interface that I can use to upload a
+    PDF". Every feature is a command today. D47 says lead with the local converter, and the owner
+    already runs it on Windows (D54). A browser page on their own machine is the shortest path from
+    "I have a PDF" to "here is the cited spec". Nothing leaves the machine, so the D43 promise holds.
+    Do this:
+    - New module `concord.app_server`, built like `review_server` (D33): a pure
+      `handle(method, target, headers, body, *, root, token, port)` plus a thin `make_server`.
+    - Same safety rules as D33:
+      - bind 127.0.0.1 only;
+      - Host check;
+      - `?t=TOKEN` on every request;
+      - no request logging.
+    - The body cap is its own constant, `MAX_UPLOAD = 50 MiB` (413 above it). D33's 64 KiB stays for
+      the review server.
+    - `GET /` shows a plain form with no JS:
+      - a file input (`.pdf`);
+      - a choice of **Broker algo spec** (the `tables --to spec` path, item 32) or **Rules of
+        engagement** (the `roe` kit, item 34);
+      - a Convert button;
+      - below the form, a list of earlier conversions in `root`, each linking to its site.
+    - `POST /convert` (multipart/form-data):
+      - Parse with stdlib `email.parser.BytesParser(policy=email.policy.default)`. The `cgi` module
+        is gone in 3.13, and there is no new dependency.
+      - Reject a file that does not start with `%PDF-` (400).
+      - Write the bytes to `root/<slug>-<n>/source.pdf`, slugged from the uploaded name. Never use
+        the client's path, and refuse `..` and separators.
+      - Run the conversion inside `roe_kit.no_network()`, with the same functions the CLI calls. Do
+        not shell out.
+      - Then 303 to `/out/<slug>-<n>/site/index.html?t=...`.
+    - `GET /out/...` serves files under `root` only (resolved-path check, as `_serve_file` does).
+    - A conversion error returns a 500 page with the error text and the location, and no traceback.
+    - CLI: `concord app [--root DIR] [--port N]`.
+      - Default root is `./concord-app`.
+      - Print the full URL with the token and open the browser (`webbrowser.open`; `--no-open`
+        skips it).
+      - Ctrl+C stops it.
+    - `docs/quickstart-roe.md`: a short PowerShell block (`uv run concord app`). Add one line saying
+      it is the same offline converter, and that uploads stay in the root folder.
+    Acceptance (tests call `handle` directly, with no sockets):
+    - Each of these is refused with the right status: bad token 403, bad Host 400, oversize 413,
+      non-PDF 400, traversal name 400.
+    - A synthetic algo-table PDF (the existing tables fixture) converts:
+      - the redirect target exists;
+      - `spec.json` matches `concord tables --to spec` on the same file, byte for byte.
+    - The same holds for the RoE fixture against `concord roe`.
+    - A conversion that attempts a socket connect fails with `NetworkBlockedError`, shown as a 500
+      page, and the server keeps serving.
+    - Two uploads of the same name land in `-1` and `-2`, and the index lists both.
+    - Checks are green on both CI legs.
+    No new dependency.
+    Done (D56). Follow-ups: a conversion can take minutes on a large PDF and the page waits (no progress
+    bar); the converted folder has no link back to the index (use the browser's Back).
 41. `done 2026-12-19` **Table spec: a standard tag with no stated type takes its type from the FIX dictionary.**
     (Added 2026-12-17.) The demo's lint shows 19 findings, all tag 775 BookingType: Saxo's table gives no
     type, `build_algo_spec` defaults to String, the dictionary says int. For a tag the FIX dictionary

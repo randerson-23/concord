@@ -767,3 +767,22 @@ version named in the output. **Local check (2026-12-19, cached Saxo):** 5 tags t
 SecurityType, 775 BookingType, 40 OrdType, 59 TimeInForce, 848 TargetStrategyParameters); the demo's lint went
 from 19 errors (all tag 775) to 0 errors and 0 warnings; output is byte-identical over two runs. No new
 dependency.
+
+## D56 · 2026-12-20 · `concord app`: a local upload page, offline
+
+`concord app [--root DIR] [--port N] [--no-open]` (`concord.app_server`) serves a plain page on 127.0.0.1 where
+you choose a PDF and **Broker algo spec** (the `tables --to spec` path, item 32) or **Rules of engagement** (the
+`roe` kit, D43) and press Convert. It is built like the review server (D33): a pure `handle(method, target,
+headers, body, *, root, token, port)` plus a thin `http.server` wrapper; 127.0.0.1 only, Host check, random
+token, no request log. **Differences from D33:** the body cap is its own `MAX_UPLOAD` of 50 MiB (413 above it);
+a GET is accepted with the token in the URL or in the `concord_token` cookie (HttpOnly, SameSite=Strict) that
+the first visit sets, because the generated site's own links carry no token; a POST must carry the token in
+its URL, so a cross-site form cannot upload. **Upload:** stdlib `email` parses the multipart body (the `cgi`
+module is gone in 3.13); the raw file name is checked before anything is written (no `/`, `\` or `..`, 400);
+the bytes must start with `%PDF-` (400); the folder is `root/<slug>-<n>/` with the first free `n`, holding
+`source.pdf`, the outputs and `meta.json`. The conversion runs inside `no_network()` with the functions the
+command line calls (`write_spec_folder`, new in `concord.spec_folder` and now also used by `concord tables
+--to spec`, and `run_kit`), so `spec.json` equals the command line's byte for byte (tested). Any error is a 500
+page naming the exception and its message, no traceback; the half-made folder is removed and the server keeps
+serving. `GET /out/<folder>/...` serves only inside a conversion folder (resolved-path check). No new
+dependency.
