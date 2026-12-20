@@ -24,6 +24,17 @@ start out\site\index.html
 Tip: in File Explorer, Shift + right-click the PDF and choose **Copy as path**, then paste it between the
 quotes. Concord reads and writes UTF-8 on every platform, so curly quotes in your PDF are kept as they are.
 
+### Or use a page instead of the command line
+
+```powershell
+uv run concord app
+```
+
+It opens a page in your browser on this computer: choose a PDF, choose **Broker algo spec** or **Rules of
+engagement**, press Convert. It is the same offline converter as the commands above, and your uploads and
+results stay in the `concord-app` folder next to where you ran it (change it with `--root`). Press Ctrl+C in
+the window to stop it.
+
 Optional:
 
 - `--source-id acme-fix` names the document in citations (default: the file name).

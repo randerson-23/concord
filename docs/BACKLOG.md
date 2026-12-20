@@ -656,7 +656,7 @@ Every item must leave `uv run ruff check .`, `uv run ruff format --check .` and
     - The lint guard is in place. No new dependency (ruff is already a dev dependency).
     Done (D54): see DECISIONS. CI is green on `ubuntu-latest` 3.11 and `windows-latest` 3.14. Follow-up:
     none known; the owner should try the PowerShell block in `docs/quickstart-roe.md` on their machine.
-43. `todo` **`concord app`: a local page where you pick a PDF and get the converted spec, offline.**
+43. `done 2026-12-20` **`concord app`: a local page where you pick a PDF and get the converted spec, offline.**
     (Added 2026-12-20.) The owner asked on 2026-12-19 for "an interface that I can use to upload a
     PDF". Every feature is a command today. D47 says lead with the local converter, and the owner
     already runs it on Windows (D54). A browser page on their own machine is the shortest path from
@@ -707,6 +707,8 @@ Every item must leave `uv run ruff check .`, `uv run ruff format --check .` and
     - Two uploads of the same name land in `-1` and `-2`, and the index lists both.
     - Checks are green on both CI legs.
     No new dependency.
+    Done (D56). Follow-ups: a conversion can take minutes on a large PDF and the page waits (no progress
+    bar); the converted folder has no link back to the index (use the browser's Back).
 41. `done 2026-12-19` **Table spec: a standard tag with no stated type takes its type from the FIX dictionary.**
     (Added 2026-12-17.) The demo's lint shows 19 findings, all tag 775 BookingType: Saxo's table gives no
     type, `build_algo_spec` defaults to String, the dictionary says int. For a tag the FIX dictionary

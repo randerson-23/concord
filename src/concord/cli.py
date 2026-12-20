@@ -20,13 +20,12 @@ from concord.corpus import (
     plan_sources,
     plan_text,
 )
-from concord.decisions import apply_to_folder, write_outputs
+from concord.decisions import apply_to_folder
 from concord.diff import diff_specs
 from concord.extract import (
     AnthropicBackend,
     RecordingBackend,
     ReplayBackend,
-    ReviewItem,
     extract_spec,
 )
 from concord.fixatdl import FixatdlError, read_fixatdl_file, write_fixatdl
@@ -46,8 +45,8 @@ from concord.roe_kit import NetworkBlockedError, run_kit
 from concord.roe_read import looks_like_roe, read_roe_orchestra
 from concord.roe_site import render_roe_site
 from concord.site import write_site
+from concord.spec_folder import write_spec_folder
 from concord.tables import audit_fields, audit_html, extract_fields, fields_json
-from concord.tables_spec import build_algo_spec
 from concord.verify import verify_spec
 from concord.watch import Reconvert, watch_sources
 
@@ -281,6 +280,10 @@ def main(argv: list[str] | None = None) -> int:
     tb.add_argument(
         "--site", metavar="DIR", help="also write browsable pages (needs --to orchestra)"
     )
+    ap_ = sub.add_parser("app", help="a local page: pick a PDF, get the converted spec (offline)")
+    ap_.add_argument("--root", default="concord-app", help="folder for uploads and results")
+    ap_.add_argument("--port", type=int, default=0, help="port (default: any free one)")
+    ap_.add_argument("--no-open", action="store_true", help="do not open the browser")
     dm = sub.add_parser("demo", help="rebuild a worked end-to-end example offline")
     dm.add_argument("which", choices=["saxo"])
     dm.add_argument("--out", required=True, help="folder to write; open index.html")
@@ -337,6 +340,10 @@ def main(argv: list[str] | None = None) -> int:
             print(json.dumps(AlgoSpec.model_json_schema(), indent=2))
         elif args.cmd == "inspect":
             print(_inspect(_load(args.file)))
+        elif args.cmd == "app":
+            from concord.app_server import serve as serve_app
+
+            serve_app(args.root, args.port, open_browser=not args.no_open)
         elif args.cmd == "demo":
             from concord.demo import DemoMissing, build_demo, default_inputs
 
@@ -565,53 +572,24 @@ def main(argv: list[str] | None = None) -> int:
             if args.fail_on_breaking and tables_report.has_breaking:
                 return 2
         elif args.cmd == "tables":
-            report = extract_fields(_read_pages(args.source), args.source_id)
             if args.to == "spec":
                 if not args.out:
                     raise ValueError("--to spec needs --out DIR")
-                kind = "html" if _is_html(args.source) else "pdf"
-                try:
-                    wanted = load_dictionary(dictionary_path(args.fix_version, args.dict_dir))
-                except ValueError as exc:  # no dictionary: types the table omits stay String
-                    print(
-                        f"note: types left as String where a table omits them: {exc}",
-                        file=sys.stderr,
-                    )
-                    wanted = None
-                typed: list[str] = []
-                algo, items = build_algo_spec(
-                    report.facts, args.source_id, kind=kind, dictionary=wanted, typed=typed
+                folder = write_spec_folder(
+                    args.source,
+                    args.source_id,
+                    args.out,
+                    fix_version=args.fix_version,
+                    dict_dir=args.dict_dir,
                 )
-                if typed:
-                    print(
-                        f"types from the FIX dictionary ({wanted.label}) where the table states "
-                        f"none: {'; '.join(typed)}",
-                        file=sys.stderr,
-                    )
-                root = Path(args.out)
-                root.mkdir(parents=True, exist_ok=True)
-                problem = write_outputs(root, algo)
-                if problem:
-                    detail = f"orchestra.xml not written: {problem}"
-                    items.append(ReviewItem(None, "AlgoSpec", "orchestra_conflict", detail))
-                review = [i.to_dict() for i in items]
-                (root / "review.json").write_text(
-                    json.dumps(review, indent=2) + "\n", encoding="utf-8", newline="\n"
-                )
-                info = {
-                    "id": args.source_id,
-                    "kind": kind,
-                    "path": str(Path(args.source).resolve()),
-                }
-                (root / "source.json").write_text(
-                    json.dumps(info, indent=2) + "\n", encoding="utf-8", newline="\n"
-                )
-                pcount = sum(len(st.parameters) for st in algo.strategies)
+                for note in folder.notes:
+                    print(note, file=sys.stderr)
                 print(
-                    f"{len(algo.strategies)} strategies, {pcount} parameters, "
-                    f"{len(items)} review items; wrote {root}"
+                    f"{folder.strategies} strategies, {folder.parameters} parameters, "
+                    f"{len(folder.review)} review items; wrote {folder.out}"
                 )
-                return 2 if items else 0
+                return 2 if folder.review else 0
+            report = extract_fields(_read_pages(args.source), args.source_id)
             dictionary = None
             try:
                 dictionary = load_dictionary(dictionary_path(args.fix_version, args.dict_dir))
