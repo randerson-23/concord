@@ -181,35 +181,6 @@ sources:
       Algo params via StrategyParameters group (957-960); TargetStrategyBlock page at
       https://library.tradingtechnologies.com/tt-fix/general/TargetStrategyBlock_ttpo.html.
       Exercises the repeating-group encoding rather than flat custom tags.
-  - id: cboe-titanium-us-equities-fix
-    title: Cboe Titanium U.S. Equities FIX Specification
-    publisher: Cboe Global Markets
-    url: https://cdn.cboe.com/resources/techspec/technical-specifications-cboe-titanium-u-s-equities-fix-specification.pdf
-    kind: pdf
-    found: 2026-11-05
-    terms: >-
-      Reviewed 2026-11-07. "This content is owned or licensed by Cboe ... and protected by copyright ... Other than for internal business purposes, you may not copy, reproduce, distribute ...". Cached copy deleted; do not re-fetch.
-    license: null
-    use: restricted
-    notes: >-
-      Full venue RoE, FIX 4.2 subset, v2.9.57 dated 2026-08-04 per search. Not algo; Orchestra-phase test doc.
-      Also published as Markdown at the same path with .md, which may be easier to cite.
-  - id: nasdaq-nordic-fix-order-entry
-    title: Nasdaq Nordic FIX Order Entry v2.02.3
-    publisher: Nasdaq
-    url: https://www.nasdaq.com/docs/2026/06/03/Nasdaq-Nordic---FIX-Order-Entry-v.2.02.3.pdf
-    kind: pdf
-    found: 2026-11-05
-    terms: >-
-      Not reviewed. Fetch failed with a server/transport error (empty reply) on 2026-11-07, also over HTTP/1.1.
-      PM retry 2026-11-10: both versions still fail (HTTP/2 stream reset by the server; proxy logged no fault).
-      Likely bot protection, so do not work around it. Fetching by hand is the only route.
-    license: null
-    use: unreachable
-    notes: >-
-      Venue RoE; prior version v2.02.2 (2026-02-24) also public at
-      https://www.nasdaq.com/docs/2026/02/24/Nasdaq-Nordic---FIX-Order-Entry-v.2.02.2.pdf - a real
-      version pair for the diff engine once extraction runs.
   - id: coinbase-prime-fix-order-entry
     title: Coinbase Prime FIX API - Order Entry Messages
     publisher: Coinbase
@@ -420,6 +391,8 @@ sources:
     terms: >-
       Not read. The host is not on the environment allowlist (the proxy refused it). A search snippet
       suggests proprietary or licensed terms; read them before any use.
+      Earlier attempts (2026-11-07, 2026-11-10) failed with an empty reply or an HTTP/2 stream reset,
+      likely bot protection, so do not work around it. Fetching by hand is the only route.
     license: null
     use: unreachable
     notes: >-

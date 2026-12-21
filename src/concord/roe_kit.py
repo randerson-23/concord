@@ -16,6 +16,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
+from concord.diagnose import Diagnosis, diagnose
 from concord.fixdict import ENV_DIR, FixDictionary, dictionary_path, load_dictionary
 from concord.html import read_html
 from concord.pdf import Page, read_pdf
@@ -76,6 +77,7 @@ class KitResult:
     summary: str
     files: list[Path]
     breaking: int | None
+    diagnosis: Diagnosis
 
 
 def run_kit(
@@ -134,10 +136,12 @@ def run_kit(
             ]
         )
         outputs["summary.txt"] = summary + "\n"
+        diagnosis = diagnose(pages, report, mode="roe")
+        outputs["diagnosis.json"] = diagnosis.to_json()
     written = []
     for rel, data in sorted(outputs.items()):
         target = out / rel
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(data if isinstance(data, bytes) else data.encode("utf-8"))
         written.append(target)
-    return KitResult(out, summary, written, breaking)
+    return KitResult(out, summary, written, breaking, diagnosis)

@@ -656,6 +656,82 @@ Every item must leave `uv run ruff check .`, `uv run ruff format --check .` and
     - The lint guard is in place. No new dependency (ruff is already a dev dependency).
     Done (D54): see DECISIONS. CI is green on `ubuntu-latest` 3.11 and `windows-latest` 3.14. Follow-up:
     none known; the owner should try the PowerShell block in `docs/quickstart-roe.md` on their machine.
+44. `done 2026-12-21` **`concord app`: explain an empty result, and offer the other mode with one click.**
+    (Added 2026-12-21.) The PM ran the offline algo path (`tables --to spec`, which the app's **Broker
+    algo spec** mode calls) on two public algo PDFs in the corpus. Both gave **0 strategies, 0
+    parameters**, and the only explanation is one review item, `no_identifier`:
+    - `nyse-pillar-to-algo-fix`: 102 fields from 22 tables. It is really a rules-of-engagement
+      document (TargetStrategy 20046 is passed through, there is no strategy catalogue), so
+      **Rules of engagement** mode is the right one.
+    - `saxotraderpro-algoguide`: a prose guide with no field tables. The offline path cannot read
+      it, and only live extraction (item 26b) can.
+    The owner is about to try `concord app` on real broker specs, and those will often look like one
+    of these two. An empty page with no reason reads as "it doesn't work". Nothing from those runs
+    may come back to us (hard rule 1), so the page itself has to explain the result.
+    Do this:
+    - Add a small pure function, `diagnose(...)`, that returns a `Diagnosis` and writes it to
+      `diagnosis.json` in the conversion folder. It records:
+      - `pages`, `tables` and `fields` (counts the table extractor already has);
+      - `strategy_table`: whether a strategy identifier table was found;
+      - `strategies` and `parameters`;
+      - `verdict`, one of `ok`, `looks_like_roe`, `looks_like_prose` or `nothing_found`.
+      Rules, as constants with a comment saying they are first guesses:
+      - `ok`: at least one strategy.
+      - `looks_like_roe`: algo mode, 0 strategies, at least 20 fields.
+      - `looks_like_prose`: under 3 tables and at least 2 pages with over 1,500 characters of text.
+      - `nothing_found`: everything else. For an image-only PDF the text is empty, so the page says
+        the PDF has no text layer and Concord does not do OCR.
+    - The result: the app shows the diagnosis at the top of the converted site's index (or on an app
+      page that wraps it, whichever is simpler), in plain words, for example:
+      - "No strategy table found. This PDF has 102 FIX fields in 22 tables, so it looks like a rules
+        of engagement document. [Convert again as rules of engagement]"
+      - "This looks like a prose guide. The offline converter reads field tables. Prose needs live
+        extraction, which sends the text to Anthropic under your own API key. Check your firm's
+        policy before you use it on any document you received under NDA."
+    - Add `POST /reconvert?t=...` with a form field `folder` and the other `kind`. It converts the
+      saved `source.pdf` again into a new `<slug>-<n>` folder (no re-upload). Name checks are the same
+      as for upload, and the folder must be an existing conversion folder under `root`.
+    - The app index lists each conversion with its verdict.
+    - CLI parity: `concord tables --to spec` and `concord roe` print the same one-line verdict to
+      stderr when it is not `ok`.
+    Acceptance:
+    - Unit tests give `diagnose` one case per verdict.
+    - App tests via `handle`, with synthetic fixtures built with the helpers the existing tests use:
+      - the RoE fixture in algo mode gives `looks_like_roe`;
+      - a text-only synthetic PDF gives `looks_like_prose`;
+      - `/reconvert` from that folder to `roe` gives a new folder whose `spec`/`roe` output equals
+        `concord roe` on the same file, byte for byte;
+      - a bad `folder` (traversal, unknown) gives 400.
+    - Local check (not a test): run both public PDFs above and record the verdicts in the DECISIONS
+      entry. Expected: `looks_like_roe` and `looks_like_prose`.
+    - No new dependency. Green on both CI legs.
+    Done (D57). Follow-up: the verdict rules are first guesses on two documents; tune them with more
+    real PDFs the owner reports back (counts only, never content).
+45. `todo` **`concord dict fetch`: get the FIX dictionary once, so the app and `roe` use it by default.**
+    (Added 2026-12-21.) Without the FIX Orchestra dictionary, the table spec leaves types as String
+    and the audit skips the name and type checks. Today the fix is a five-step `git` command (see the
+    note `tables` prints). On the owner's Windows work PC that is enough friction that it will be
+    skipped.
+    Do this:
+    - `concord dict fetch [--dir DIR]` downloads only the three files the code reads
+      (`OrchestraFIXLatest.xml`, `OrchestraFIX44.xml`, `OrchestraFIX42.xml`). It uses
+      raw.githubusercontent.com at the commit pinned in `corpus/sources.yaml`
+      (`fix-orchestra-dictionaries`).
+      - Check each file's SHA-256 against constants in code. Record the hashes when you build it.
+      - Write atomically.
+      - This is the only command here that uses the network, and it says so in its help.
+    - Default dir: `%LOCALAPPDATA%\concord\fix-dict` on Windows, else
+      `$XDG_CACHE_HOME/concord/fix-dict` or `~/.cache/concord/fix-dict`.
+    - The lookup order for every command that takes `--dict-dir` becomes: `--dict-dir`, then
+      `CONCORD_FIX_DICT_DIR`, then the repo `corpus/cache` path (as today), then the default dir.
+    - `concord app` shows "FIX dictionary: found / not found (run `uv run concord dict fetch`)" on
+      its index.
+    - The dictionary files stay outside the repo (D7 still applies).
+    Acceptance:
+    - Tests with a fake fetcher (no network): hash mismatch fails and leaves no file; the lookup order
+      is followed; the app index shows found and not found.
+    - `docs/quickstart-roe.md`: add the one PowerShell line.
+    - No new dependency (use `urllib.request`). Green on both CI legs.
 43. `done 2026-12-20` **`concord app`: a local page where you pick a PDF and get the converted spec, offline.**
     (Added 2026-12-20.) The owner asked on 2026-12-19 for "an interface that I can use to upload a
     PDF". Every feature is a command today. D47 says lead with the local converter, and the owner

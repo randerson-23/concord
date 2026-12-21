@@ -116,4 +116,4 @@ def test_cli_prints_the_summary(tmp_path: Path, capsys) -> None:
     pdf = _pdf(tmp_path / "a.pdf", V1)
     assert main(["roe", str(pdf), "--out", str(tmp_path / "o"), "--source-id", "mine"]) == 0
     out = capsys.readouterr().out
-    assert "(id mine)" in out and "No network access was made." in out and "wrote 9 files" in out
+    assert "(id mine)" in out and "No network access was made." in out and "wrote 10 files" in out
