@@ -104,7 +104,7 @@ def test_an_algo_upload_matches_the_command_line_byte_for_byte(tmp_path: Path) -
     root = tmp_path / "app"
     status, hdrs, _ = post(root, "Acme Spec.pdf", algo_pdf())
     assert status == 303
-    assert hdrs["Location"] == f"/out/acme-spec-1/site/index.html?t={TOKEN}"
+    assert hdrs["Location"] == f"/result/acme-spec-1?t={TOKEN}"
     assert (root / "acme-spec-1" / "site" / "index.html").is_file()
     cli = tmp_path / "cli"
     pdf = tmp_path / "x.pdf"
@@ -122,7 +122,7 @@ def test_a_roe_upload_matches_the_roe_kit(tmp_path: Path) -> None:
     root = tmp_path / "app"
     data = roe_pdf(tmp_path / "v1.pdf", ROE_V1).read_bytes()
     status, hdrs, _ = post(root, "Gateway.pdf", data, kind="roe")
-    assert status == 303 and "/out/gateway-1/site/index.html" in hdrs["Location"]
+    assert status == 303 and "/result/gateway-1" in hdrs["Location"]
     run_kit(tmp_path / "v1.pdf", tmp_path / "kit", source_id="gateway")
     for name in ("fields.json", "roe.xml"):
         assert (root / "gateway-1" / name).read_bytes() == (tmp_path / "kit" / name).read_bytes()
@@ -191,8 +191,8 @@ def test_the_real_server_accepts_one_upload(tmp_path: Path) -> None:
         )
         with urllib.request.urlopen(req, timeout=60) as resp:  # follows the 303 to the site page
             page = resp.read().decode()
-            assert resp.status == 200 and "/out/real-1/" in resp.url
-        assert "Strateg" in page or "VWAP" in page
+            assert resp.status == 200 and "/result/real-1" in resp.url
+        assert "Found 2 strategies" in page and "/out/real-1/site/index.html" in page
     finally:
         server.shutdown()
         server.server_close()
@@ -202,3 +202,64 @@ def test_app_command_is_registered() -> None:
     with pytest.raises(SystemExit) as exc:
         main(["app", "--help"])
     assert exc.value.code == 0
+
+
+# --------------------------------------------------------------------------- diagnosis (D57)
+
+
+def _body(page: bytes) -> str:
+    return page.decode("utf-8")
+
+
+def test_an_empty_algo_result_is_explained_and_can_be_converted_again_as_roe(
+    tmp_path: Path,
+) -> None:
+    from test_diagnose import many_fields_pdf, prose_pdf
+
+    root = tmp_path / "app"
+    status, hdrs, _ = post(root, "Gateway.pdf", many_fields_pdf())
+    assert status == 303 and hdrs["Location"] == f"/result/gateway-1?t={TOKEN}"
+    status, _, page = get(root, hdrs["Location"])
+    html = _body(page)
+    assert status == 200 and "looks like a rules of engagement document" in html
+    assert 'name="folder" value="gateway-1"' in html and 'value="roe"' in html
+    assert "Convert again as rules of engagement" in html
+
+    # the new folder is the same as `concord roe` on the same file, byte for byte
+    form = b"folder=gateway-1&kind=roe"
+    again = handle("POST", f"/reconvert?t={TOKEN}", HOST, form, root=root, token=TOKEN, port=PORT)
+    assert again[0] == 303 and again[1]["Location"] == f"/result/gateway-2?t={TOKEN}"
+    pdf = tmp_path / "same.pdf"
+    pdf.write_bytes(many_fields_pdf())
+    run_kit(pdf, tmp_path / "kit", source_id="gateway")
+    for name in ("fields.json", "roe.xml"):
+        assert (root / "gateway-2" / name).read_bytes() == (tmp_path / "kit" / name).read_bytes()
+    assert "Found 22 FIX fields" in _body(get(root, f"/result/gateway-2?t={TOKEN}")[2])
+    assert "Convert again" not in _body(get(root, f"/result/gateway-2?t={TOKEN}")[2])  # it was ok
+
+    status, _, page = post(root, "Guide.pdf", prose_pdf())
+    prose = _body(get(root, f"/result/guide-1?t={TOKEN}")[2])
+    assert status == 303 and "prose guide" in prose and "your own API key" in prose
+    index = _body(get(root, f"/?t={TOKEN}")[2])
+    assert "Looks like rules of engagement" in index and "Looks like a prose guide" in index
+
+
+def test_reconvert_refuses_a_bad_folder_or_kind(tmp_path: Path) -> None:
+    root = tmp_path / "app"
+    post(root, "Acme.pdf", algo_pdf())
+    (tmp_path / "outside-1").mkdir()
+    (tmp_path / "outside-1" / "source.pdf").write_bytes(algo_pdf())
+    for form in (
+        b"folder=../outside-1&kind=roe",
+        b"folder=acme-1/../../outside-1&kind=roe",
+        b"folder=nothere-1&kind=roe",
+        b"folder=&kind=roe",
+        b"folder=acme-1&kind=bogus",
+    ):
+        got = handle("POST", f"/reconvert?t={TOKEN}", HOST, form, root=root, token=TOKEN, port=PORT)
+        assert got[0] == 400, form
+    assert sorted(p.name for p in root.iterdir()) == ["acme-1"]
+    wrong = handle("POST", "/reconvert?t=bad", HOST, b"folder=acme-1&kind=roe",
+                   root=root, token=TOKEN, port=PORT)  # fmt: skip
+    assert wrong[0] == 403
+    assert get(root, f"/result/../acme-1?t={TOKEN}")[0] == 404

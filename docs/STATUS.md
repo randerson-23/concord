@@ -6,11 +6,11 @@
 
 ## Last run
 
-**2026-12-20 (daily firing) — a local page to upload a PDF (backlog 43, D56).** Worker added `concord app`: it opens a
-page in your browser on your own computer, you choose a PDF and whether it is a broker algo spec or rules of
-engagement, and it converts it there and then, offline, with the same code as the command line (the spec is
-byte-for-byte the same). Uploads stay in a `concord-app` folder. It refuses a wrong token, a wrong host, anything over
-50 MiB, a non-PDF and a file name with folders. Try it: `uv run concord app`. No new dependency.
+**2026-12-21 (daily firing) — the app explains an empty result (backlog 44, D57).** Worker made `concord app` (and the two
+commands) say why a PDF gave nothing: a rules-of-engagement file converted as an algo spec now says "it looks like a
+rules of engagement document" with a button to convert it again that way (no re-upload); a prose guide says the offline
+converter reads field tables and that prose needs live extraction under your own key; an image-only PDF says there is
+no text layer. Checked on two public PDFs (NYSE algo spec: rules of engagement; Saxo guide: prose). No new dependency.
 
 ## Needs owner
 

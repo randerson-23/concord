@@ -21,6 +21,7 @@ from concord.corpus import (
     plan_text,
 )
 from concord.decisions import apply_to_folder
+from concord.diagnose import verdict_line
 from concord.diff import diff_specs
 from concord.extract import (
     AnthropicBackend,
@@ -555,6 +556,8 @@ def main(argv: list[str] | None = None) -> int:
                 old=args.old,
             )
             print(kit.summary)
+            if (line := verdict_line(kit.diagnosis)) is not None:
+                print(line, file=sys.stderr)
             print(f"wrote {len(kit.files)} files to {kit.out_dir}")
         elif args.cmd == "tables-diff":
             tables_report = diff_roe(
@@ -584,6 +587,8 @@ def main(argv: list[str] | None = None) -> int:
                 )
                 for note in folder.notes:
                     print(note, file=sys.stderr)
+                if (line := verdict_line(folder.diagnosis)) is not None:
+                    print(line, file=sys.stderr)
                 print(
                     f"{folder.strategies} strategies, {folder.parameters} parameters, "
                     f"{len(folder.review)} review items; wrote {folder.out}"

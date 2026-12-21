@@ -786,3 +786,23 @@ command line calls (`write_spec_folder`, new in `concord.spec_folder` and now al
 page naming the exception and its message, no traceback; the half-made folder is removed and the server keeps
 serving. `GET /out/<folder>/...` serves only inside a conversion folder (resolved-path check). No new
 dependency.
+
+## D57 · 2026-12-21 · Say why a result is empty, and offer the other mode (`concord app`, CLI)
+
+`concord.diagnose.diagnose(pages, report, mode=, strategies=, ...)` turns counts the extractor already has into a
+`Diagnosis` written as `diagnosis.json` in every conversion folder (`tables --to spec` through
+`write_spec_folder`, and `concord roe` through `run_kit`, which therefore writes 10 files, not 9). Fields: pages,
+tables, fields, strategy_table, strategies, parameters, text_chars and a `verdict`. **Verdicts, first guesses kept
+as named constants:** `ok` (algo mode: at least one strategy; roe mode: at least one field); `looks_like_roe`
+(algo mode, no strategy, at least 20 fields); `looks_like_prose` (under 3 tables and at least 2 pages with more
+than 1,500 characters of text); else `nothing_found`, which says there is no text layer and no OCR when the PDF
+has no text at all. A wrong verdict changes only the advice shown, never the converted output. **App:** a
+conversion now redirects to `/result/<folder>`, a page with the verdict in plain words (for prose, that live
+extraction sends text to Anthropic under the user's own key, so check policy for documents under NDA), a link to
+the converted pages, and, when the verdict is not `ok`, a button that posts to `/reconvert?t=...` (fields
+`folder` and `kind`). `/reconvert` re-reads the saved `source.pdf` into a new `<slug>-<n>` folder with no
+re-upload; the folder name must match the conversion-folder pattern and exist with a `meta.json` (400
+otherwise), and the token must be in the URL. The index lists each conversion with its verdict. **CLI:** both
+commands print the same one-line verdict to stderr when it is not `ok`. **Local check (2026-12-21, public PDFs,
+algo mode):** `nyse-pillar-to-algo-fix` (20 pages, 22 tables, 102 fields) gives `looks_like_roe`;
+`saxotraderpro-algoguide` (12 pages, 0 tables, 0 fields) gives `looks_like_prose`. No new dependency.

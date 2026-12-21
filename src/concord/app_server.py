@@ -26,12 +26,19 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, quote, urlsplit
 
+from concord.diagnose import Diagnosis, message
 from concord.roe_kit import no_network, run_kit
 from concord.site import STYLE_CSS, slugify
 from concord.spec_folder import write_spec_folder
 
 MAX_UPLOAD = 50 * 1024 * 1024
 KINDS = {"algo": "Broker algo spec", "roe": "Rules of engagement"}
+VERDICTS = {
+    "ok": "",
+    "looks_like_roe": "Looks like rules of engagement",
+    "looks_like_prose": "Looks like a prose guide",
+    "nothing_found": "Nothing recognisable found",
+}
 COOKIE = "concord_token"
 _DIR = re.compile(r"^[a-z0-9][a-z0-9-]*-[0-9]+$")
 Response = tuple[int, dict[str, str], bytes]
@@ -68,6 +75,11 @@ def _conversions(root: Path) -> list[tuple[str, dict[str, Any]]]:
     return out
 
 
+def _verdict_note(meta: dict[str, Any]) -> str:
+    text = VERDICTS.get(str(meta.get("verdict")), "")
+    return f" {escape(text)}." if text else ""
+
+
 def _index(root: Path, token: str) -> Response:
     t = quote(token)
     rows = []
@@ -76,7 +88,8 @@ def _index(root: Path, token: str) -> Response:
         link = f'<a href="/out/{escape(name)}/site/index.html?t={t}">{shown}</a>'
         kind = KINDS.get(str(meta.get("kind")), "")
         rows.append(
-            f"<li>{link} <small>{escape(kind)}. {escape(str(meta.get('summary', '')))}</small></li>"
+            f"<li>{link} <small>{escape(kind)}. {escape(str(meta.get('summary', '')))}."
+            f"{_verdict_note(meta)}</small></li>"
         )
     choices = "".join(
         f'<label><input type="radio" name="kind" value="{k}"{" checked" if k == "algo" else ""}> '
@@ -134,6 +147,37 @@ def _new_folder(root: Path, slug: str) -> Path:
             n += 1
 
 
+def _process(root: Path, token: str, name: str, data: bytes, kind: str) -> Response:
+    """Convert saved PDF bytes into a new folder and redirect to its result page."""
+    slug = slugify(Path(name).stem) or "document"
+    folder = _new_folder(root, slug)
+    pdf = folder / "source.pdf"
+    pdf.write_bytes(data)
+    try:
+        with no_network():
+            if kind == "algo":
+                made = write_spec_folder(pdf, slug, folder)
+                summary = f"{made.strategies} strategies, {made.parameters} parameters"
+                diagnosis = made.diagnosis
+            else:
+                kit = run_kit(pdf, folder, source_id=slug)
+                summary = kit.summary.splitlines()[0] if kit.summary else "converted"
+                diagnosis = kit.diagnosis
+    except Exception as exc:  # shown to the person, without a traceback; the server keeps serving
+        shutil.rmtree(folder, ignore_errors=True)
+        page = _shell(
+            "The conversion failed",
+            f"<p>{escape(name)}: <code>{escape(type(exc).__name__)}: {escape(str(exc))}</code></p>"
+            f'<p><a href="/?t={quote(token)}">Back</a></p>',
+        )
+        return _html(500, page)
+    meta = {"name": name, "kind": kind, "summary": summary, "verdict": diagnosis.verdict}
+    (folder / "meta.json").write_text(
+        json.dumps(meta, indent=2) + "\n", encoding="utf-8", newline="\n"
+    )
+    return 303, {"Location": f"/result/{folder.name}?t={quote(token)}", "Content-Length": "0"}, b""
+
+
 def _convert(root: Path, token: str, headers: Mapping[str, str], body: bytes) -> Response:
     try:
         fields = _multipart(headers, body)
@@ -148,32 +192,58 @@ def _convert(root: Path, token: str, headers: Mapping[str, str], body: bytes) ->
             raise ValueError(f"file: {name!r} is not a PDF (it does not start with %PDF-)")
     except ValueError as exc:
         return _text(400, str(exc))
-    slug = slugify(Path(name).stem) or "document"
-    folder = _new_folder(root, slug)
-    pdf = folder / "source.pdf"
-    pdf.write_bytes(data)
+    return _process(root, token, name, data, kind)
+
+
+def _reconvert(root: Path, token: str, body: bytes) -> Response:
+    """Convert a saved ``source.pdf`` again in the other mode, without a re-upload."""
     try:
-        with no_network():
-            if kind == "algo":
-                made = write_spec_folder(pdf, slug, folder)
-                summary = f"{made.strategies} strategies, {made.parameters} parameters"
-            else:
-                kit = run_kit(pdf, folder, source_id=slug)
-                summary = kit.summary.splitlines()[0] if kit.summary else "converted"
-    except Exception as exc:  # shown to the person, without a traceback; the server keeps serving
-        shutil.rmtree(folder, ignore_errors=True)
-        page = _shell(
-            "The conversion failed",
-            f"<p>{escape(name)}: <code>{escape(type(exc).__name__)}: {escape(str(exc))}</code></p>"
-            f'<p><a href="/?t={quote(token)}">Back</a></p>',
+        form = {k: v[-1] for k, v in parse_qs(body.decode("utf-8")).items()}
+    except UnicodeDecodeError:
+        return _text(400, "body: expected UTF-8 form data")
+    folder, kind = form.get("folder", ""), form.get("kind", "")
+    if not _DIR.match(folder):
+        return _text(400, f"folder: expected a conversion folder name, got {folder!r}")
+    if kind not in KINDS:
+        return _text(400, f"kind: expected one of {sorted(KINDS)}, got {kind!r}")
+    base = root / folder
+    try:
+        data = (base / "source.pdf").read_bytes()
+        meta = json.loads((base / "meta.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return _text(400, f"folder: no saved conversion named {folder!r}")
+    return _process(root, token, str(meta.get("name") or "document.pdf"), data, kind)
+
+
+def _result(root: Path, token: str, folder: str) -> Response:
+    """The page after a conversion: what was found, in plain words, and the next step."""
+    if not _DIR.match(folder):
+        return _text(404, "not found")
+    base = root / folder
+    try:
+        meta = json.loads((base / "meta.json").read_text(encoding="utf-8"))
+        d = json.loads((base / "diagnosis.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return _text(404, "not found")
+    t = quote(token)
+    diagnosis = Diagnosis(**d)
+    kind = str(meta.get("kind"))
+    other = "roe" if kind == "algo" else "algo"
+    shown = escape(str(meta.get("name")))
+    mode = escape(KINDS.get(kind, kind))
+    body = [f"<p>{shown} as <strong>{mode}</strong>: {escape(message(diagnosis))}</p>"]
+    pages_link = f"/out/{escape(folder)}/site/index.html?t={t}"
+    body.append(f'<p><a href="{pages_link}">Open the converted pages</a></p>')
+    if diagnosis.verdict != "ok":
+        label = f"Convert again as {KINDS[other].lower()}"
+        body.append(
+            f'<form method="post" action="/reconvert?t={t}">'
+            f'<input type="hidden" name="folder" value="{escape(folder)}">'
+            f'<input type="hidden" name="kind" value="{other}">'
+            f'<button type="submit">{escape(label)}</button></form>'
         )
-        return _html(500, page)
-    meta = {"name": name, "kind": kind, "summary": summary}
-    (folder / "meta.json").write_text(
-        json.dumps(meta, indent=2) + "\n", encoding="utf-8", newline="\n"
-    )
-    target = f"/out/{folder.name}/site/index.html?t={quote(token)}"
-    return 303, {"Location": target, "Content-Length": "0"}, b""
+    body.append(f'<p><a href="/?t={t}">Back to the list</a></p>')
+    return _html(200, _shell("Result", "".join(body)))
 
 
 def _serve_file(root: Path, rel: str) -> Response:
@@ -233,6 +303,8 @@ def handle(
                 status, hdrs, out = _index(folder, token)
             elif path == "/style.css":
                 return 200, {"Content-Type": "text/css; charset=utf-8"}, STYLE_CSS.encode()
+            elif path.startswith("/result/"):
+                status, hdrs, out = _result(folder, token, path[len("/result/") :])
             elif path.startswith("/out/"):
                 status, hdrs, out = _serve_file(folder, path[len("/out/") :])
             else:
@@ -245,6 +317,8 @@ def handle(
             return status, hdrs, out
         if method == "POST" and path == "/convert":
             return _convert(folder, token, headers, body)
+        if method == "POST" and path == "/reconvert":
+            return _reconvert(folder, token, body)
     except (ValueError, OSError) as exc:
         return _text(500, f"error: {exc}")
     return _text(404, "not found")

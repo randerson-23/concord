@@ -12,6 +12,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from concord.decisions import write_outputs
+from concord.diagnose import Diagnosis, diagnose
+from concord.diagnose import write as write_diagnosis
 from concord.extract import ReviewItem
 from concord.fixdict import dictionary_path, load_dictionary
 from concord.html import read_html
@@ -26,6 +28,7 @@ class SpecFolder:
     strategies: int
     parameters: int
     review: list[ReviewItem]
+    diagnosis: Diagnosis
     notes: list[str] = field(default_factory=list)  # for stderr: what was skipped or inferred
 
 
@@ -44,7 +47,8 @@ def write_spec_folder(
     src = Path(source)
     html = _is_html(src)
     kind = "html" if html else "pdf"
-    report = extract_fields(read_html(src) if html else read_pdf(src), source_id)
+    pages = read_html(src) if html else read_pdf(src)
+    report = extract_fields(pages, source_id)
     notes: list[str] = []
     try:
         wanted = load_dictionary(dictionary_path(fix_version, dict_dir))
@@ -75,4 +79,13 @@ def write_spec_folder(
         json.dumps(info, indent=2) + "\n", encoding="utf-8", newline="\n"
     )
     pcount = sum(len(st.parameters) for st in algo.strategies)
-    return SpecFolder(root, len(algo.strategies), pcount, items, notes)
+    diagnosis = diagnose(
+        pages,
+        report,
+        mode="algo",
+        strategy_table=not any(i.reason == "no_identifier" for i in items),
+        strategies=len(algo.strategies),
+        parameters=pcount,
+    )
+    write_diagnosis(root / "diagnosis.json", diagnosis)
+    return SpecFolder(root, len(algo.strategies), pcount, items, diagnosis, notes)

@@ -656,7 +656,7 @@ Every item must leave `uv run ruff check .`, `uv run ruff format --check .` and
     - The lint guard is in place. No new dependency (ruff is already a dev dependency).
     Done (D54): see DECISIONS. CI is green on `ubuntu-latest` 3.11 and `windows-latest` 3.14. Follow-up:
     none known; the owner should try the PowerShell block in `docs/quickstart-roe.md` on their machine.
-44. `todo` **`concord app`: explain an empty result, and offer the other mode with one click.**
+44. `done 2026-12-21` **`concord app`: explain an empty result, and offer the other mode with one click.**
     (Added 2026-12-21.) The PM ran the offline algo path (`tables --to spec`, which the app's **Broker
     algo spec** mode calls) on two public algo PDFs in the corpus. Both gave **0 strategies, 0
     parameters**, and the only explanation is one review item, `no_identifier`:
@@ -705,6 +705,8 @@ Every item must leave `uv run ruff check .`, `uv run ruff format --check .` and
     - Local check (not a test): run both public PDFs above and record the verdicts in the DECISIONS
       entry. Expected: `looks_like_roe` and `looks_like_prose`.
     - No new dependency. Green on both CI legs.
+    Done (D57). Follow-up: the verdict rules are first guesses on two documents; tune them with more
+    real PDFs the owner reports back (counts only, never content).
 45. `todo` **`concord dict fetch`: get the FIX dictionary once, so the app and `roe` use it by default.**
     (Added 2026-12-21.) Without the FIX Orchestra dictionary, the table spec leaves types as String
     and the audit skips the name and type checks. Today the fix is a five-step `git` command (see the
