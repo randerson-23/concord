@@ -727,6 +727,21 @@ Every item must leave `uv run ruff check .`, `uv run ruff format --check .` and
     - `concord app` shows "FIX dictionary: found / not found (run `uv run concord dict fetch`)" on
       its index.
     - The dictionary files stay outside the repo (D7 still applies).
+    PM check 2026-12-22: all three files download from this session (HTTP 200) at
+    `https://raw.githubusercontent.com/FIXTradingCommunity/orchestrations/cd24169a2abd8daba7c360987c7a46ca11873a12/FIX%20Standard/<file>`.
+    Use these SHA-256 hashes and byte counts as the constants:
+    - `OrchestraFIXLatest.xml`: 8,622,579 bytes,
+      `1bf82a22423d6504fbb77c4c8c522a4efefb32aec19b630c138860ccddf8228d`
+    - `OrchestraFIX44.xml`: 1,517,010 bytes,
+      `a36262895e90bbcad2948e0c98072173a571a253ba63107a89617441c67a9f86`
+    - `OrchestraFIX42.xml`: 672,357 bytes,
+      `a64db207c0510eb98b7e4950a055abeb9acb372ce0e847695428bfee2e499091`
+    Code notes:
+    - Write the files flat into the default dir, with the same names as `fixdict.DICTIONARY_FILES`.
+    - `fixdict.DEFAULT_DIR` is relative to the working directory, so it only works from the repo
+      root. Keep it as the third step of the lookup, and add the user dir as the fourth.
+    - Replace the five-step `git` text in `fixdict.FETCH_HELP` with "run `concord dict fetch`".
+    - `--version 4.2|4.4|latest|all` (default `all`) fetches fewer files.
     Acceptance:
     - Tests with a fake fetcher (no network): hash mismatch fails and leaves no file; the lookup order
       is followed; the app index shows found and not found.
