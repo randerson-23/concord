@@ -6,11 +6,11 @@
 
 ## Last run
 
-**2026-12-21 (daily firing) — the app explains an empty result (backlog 44, D57).** Worker made `concord app` (and the two
-commands) say why a PDF gave nothing: a rules-of-engagement file converted as an algo spec now says "it looks like a
-rules of engagement document" with a button to convert it again that way (no re-upload); a prose guide says the offline
-converter reads field tables and that prose needs live extraction under your own key; an image-only PDF says there is
-no text layer. Checked on two public PDFs (NYSE algo spec: rules of engagement; Saxo guide: prose). No new dependency.
+**2026-12-22 (daily firing) — one command for the FIX dictionary (backlog 45, D58).** Worker added `concord dict fetch`:
+it downloads the three FIX dictionary files once into a per-user folder (on Windows `%LOCALAPPDATA%\concord\fix-dict`),
+checks each against a recorded hash, and from then on `concord roe`, `concord app` and the table converter find them
+without any flag. The app's front page says whether the dictionary is found. Checked live: all three files matched.
+Try it once: `uv run concord dict fetch`. No new dependency. No `todo` item is left; the PM sets the next.
 
 ## Needs owner
 

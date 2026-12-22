@@ -28,7 +28,7 @@ def _files(root: Path) -> dict[str, bytes]:
     }
 
 
-def test_all_outputs_and_the_summary_counts(tmp_path: Path) -> None:
+def test_all_outputs_and_the_summary_counts(tmp_path: Path, no_dictionary: Path) -> None:
     pdf = _pdf(tmp_path / "Acme Spec v1.pdf", V1)
     result = run_kit(pdf, tmp_path / "out")
     got = _files(tmp_path / "out")
@@ -39,11 +39,11 @@ def test_all_outputs_and_the_summary_counts(tmp_path: Path) -> None:
     assert "source: Acme Spec v1.pdf (id acme-spec-v1)" in summary  # default id: the slugified stem
     assert "messages: 1, field definitions: 5" in summary
     assert summary.rstrip().endswith("No network access was made.")
-    assert "dictionary audit skipped: no --dict-dir" in summary
+    assert "dictionary audit skipped" in summary and "concord dict fetch" in summary
     assert result.summary == summary.rstrip("\n") and result.breaking is None
 
 
-def test_old_adds_the_changes_page(tmp_path: Path) -> None:
+def test_old_adds_the_changes_page(tmp_path: Path, no_dictionary: Path) -> None:
     old = _pdf(tmp_path / "v1.pdf", V1)
     new = _pdf(tmp_path / "v2.pdf", V2)
     result = run_kit(new, tmp_path / "out", source_id="doc", old=old)

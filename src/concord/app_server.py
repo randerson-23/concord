@@ -27,6 +27,7 @@ from typing import Any
 from urllib.parse import parse_qs, quote, urlsplit
 
 from concord.diagnose import Diagnosis, message
+from concord.fixdict import dictionary_path
 from concord.roe_kit import no_network, run_kit
 from concord.site import STYLE_CSS, slugify
 from concord.spec_folder import write_spec_folder
@@ -75,6 +76,13 @@ def _conversions(root: Path) -> list[tuple[str, dict[str, Any]]]:
     return out
 
 
+def _dictionary_note() -> str:
+    """Whether the FIX dictionary (standard tag names and types) can be found (D58)."""
+    if dictionary_path("latest").is_file():
+        return "FIX dictionary: found."
+    return "FIX dictionary: not found (run <code>uv run concord dict fetch</code> once)."
+
+
 def _verdict_note(meta: dict[str, Any]) -> str:
     text = VERDICTS.get(str(meta.get("verdict")), "")
     return f" {escape(text)}." if text else ""
@@ -101,6 +109,7 @@ def _index(root: Path, token: str) -> Response:
         '<p><input type="file" name="file" accept=".pdf,application/pdf" required></p>'
         f'<p>{choices}</p><p><button type="submit">Convert</button></p></form>'
         "<p>Everything runs on this computer. Nothing is sent anywhere.</p>"
+        f"<p>{_dictionary_note()}</p>"
         "<h2>Earlier conversions</h2>"
         + (f"<ul>{''.join(rows)}</ul>" if rows else "<p>None yet.</p>")
     )

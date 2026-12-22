@@ -707,7 +707,7 @@ Every item must leave `uv run ruff check .`, `uv run ruff format --check .` and
     - No new dependency. Green on both CI legs.
     Done (D57). Follow-up: the verdict rules are first guesses on two documents; tune them with more
     real PDFs the owner reports back (counts only, never content).
-45. `todo` **`concord dict fetch`: get the FIX dictionary once, so the app and `roe` use it by default.**
+45. `done 2026-12-22` **`concord dict fetch`: get the FIX dictionary once, so the app and `roe` use it by default.**
     (Added 2026-12-21.) Without the FIX Orchestra dictionary, the table spec leaves types as String
     and the audit skips the name and type checks. Today the fix is a five-step `git` command (see the
     note `tables` prints). On the owner's Windows work PC that is enough friction that it will be
@@ -727,11 +727,27 @@ Every item must leave `uv run ruff check .`, `uv run ruff format --check .` and
     - `concord app` shows "FIX dictionary: found / not found (run `uv run concord dict fetch`)" on
       its index.
     - The dictionary files stay outside the repo (D7 still applies).
+    PM check 2026-12-22: all three files download from this session (HTTP 200) at
+    `https://raw.githubusercontent.com/FIXTradingCommunity/orchestrations/cd24169a2abd8daba7c360987c7a46ca11873a12/FIX%20Standard/<file>`.
+    Use these SHA-256 hashes and byte counts as the constants:
+    - `OrchestraFIXLatest.xml`: 8,622,579 bytes,
+      `1bf82a22423d6504fbb77c4c8c522a4efefb32aec19b630c138860ccddf8228d`
+    - `OrchestraFIX44.xml`: 1,517,010 bytes,
+      `a36262895e90bbcad2948e0c98072173a571a253ba63107a89617441c67a9f86`
+    - `OrchestraFIX42.xml`: 672,357 bytes,
+      `a64db207c0510eb98b7e4950a055abeb9acb372ce0e847695428bfee2e499091`
+    Code notes:
+    - Write the files flat into the default dir, with the same names as `fixdict.DICTIONARY_FILES`.
+    - `fixdict.DEFAULT_DIR` is relative to the working directory, so it only works from the repo
+      root. Keep it as the third step of the lookup, and add the user dir as the fourth.
+    - Replace the five-step `git` text in `fixdict.FETCH_HELP` with "run `concord dict fetch`".
+    - `--version 4.2|4.4|latest|all` (default `all`) fetches fewer files.
     Acceptance:
     - Tests with a fake fetcher (no network): hash mismatch fails and leaves no file; the lookup order
       is followed; the app index shows found and not found.
     - `docs/quickstart-roe.md`: add the one PowerShell line.
     - No new dependency (use `urllib.request`). Green on both CI legs.
+    Done (D58). Live check: all three files downloaded and matched their hashes.
 43. `done 2026-12-20` **`concord app`: a local page where you pick a PDF and get the converted spec, offline.**
     (Added 2026-12-20.) The owner asked on 2026-12-19 for "an interface that I can use to upload a
     PDF". Every feature is a command today. D47 says lead with the local converter, and the owner

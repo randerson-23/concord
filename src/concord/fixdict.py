@@ -30,12 +30,18 @@ DICTIONARY_FILES = {
 DEFAULT_DIR = Path("corpus/cache/fix-orchestra-dictionaries/FIX Standard")
 ENV_DIR = "CONCORD_FIX_DICT_DIR"
 FETCH_HELP = (
-    "fetch it with: mkdir -p corpus/cache/fix-orchestra-dictionaries && cd "
-    "corpus/cache/fix-orchestra-dictionaries && git init -q && git fetch --depth 1 "
-    "https://github.com/FIXTradingCommunity/orchestrations.git "
-    "cd24169a2abd8daba7c360987c7a46ca11873a12 && git checkout -q FETCH_HEAD, "
-    f"or point {ENV_DIR} or --dict-dir at a directory holding the files"
+    "run `concord dict fetch` (it downloads the three files once), "
+    f"or point {ENV_DIR} or --dict-dir at a directory holding them"
 )
+
+
+def user_dict_dir() -> Path:
+    """Where ``concord dict fetch`` puts the files: a per-user folder, outside the repository."""
+    if os.name == "nt":
+        base = Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local")
+        return base / "concord" / "fix-dict"
+    cache = os.environ.get("XDG_CACHE_HOME")
+    return (Path(cache) if cache else Path.home() / ".cache") / "concord" / "fix-dict"
 
 
 class DictionaryError(ValueError):
@@ -77,13 +83,22 @@ class FixDictionary:
 
 
 def dictionary_path(version: str, directory: str | Path | None = None) -> Path:
-    """A version's file: in ``directory``, else ``$CONCORD_FIX_DICT_DIR``, else the cache."""
+    """A version's file: in ``directory``, else ``$CONCORD_FIX_DICT_DIR``, else the repository
+    cache if the file is there, else the per-user folder if it is there (D58). When no file exists
+    the repository path is returned, so the error message names a place to put it."""
     if version not in DICTIONARY_FILES:
         raise DictionaryError(
             f"unknown FIX version {version!r}; expected one of {sorted(DICTIONARY_FILES)}"
         )
-    base = Path(directory or os.environ.get(ENV_DIR) or DEFAULT_DIR)
-    return base / DICTIONARY_FILES[version]
+    name = DICTIONARY_FILES[version]
+    explicit = directory or os.environ.get(ENV_DIR)
+    if explicit:
+        return Path(explicit) / name
+    repo = DEFAULT_DIR / name
+    if repo.is_file():
+        return repo
+    user = user_dict_dir() / name
+    return user if user.is_file() else repo
 
 
 def load_dictionary(path: str | Path) -> FixDictionary:

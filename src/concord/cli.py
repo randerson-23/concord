@@ -281,6 +281,16 @@ def main(argv: list[str] | None = None) -> int:
     tb.add_argument(
         "--site", metavar="DIR", help="also write browsable pages (needs --to orchestra)"
     )
+    dc = sub.add_parser("dict", help="the FIX dictionary used to check and type standard tags")
+    dcs = dc.add_subparsers(dest="dict_cmd", required=True)
+    df = dcs.add_parser(
+        "fetch",
+        help="download the FIX dictionary once (uses the network; the only part of it that does)",
+        description="Download the three FIX Orchestra dictionary files from a pinned commit, "
+        "check each against a recorded SHA-256, and save them. This command uses the network.",
+    )
+    df.add_argument("--dir", help="where to save them (default: a per-user folder)")
+    df.add_argument("--version", choices=["4.2", "4.4", "latest", "all"], default="all")
     ap_ = sub.add_parser("app", help="a local page: pick a PDF, get the converted spec (offline)")
     ap_.add_argument("--root", default="concord-app", help="folder for uploads and results")
     ap_.add_argument("--port", type=int, default=0, help="port (default: any free one)")
@@ -341,6 +351,12 @@ def main(argv: list[str] | None = None) -> int:
             print(json.dumps(AlgoSpec.model_json_schema(), indent=2))
         elif args.cmd == "inspect":
             print(_inspect(_load(args.file)))
+        elif args.cmd == "dict":
+            from concord.dictfetch import fetch_dictionaries
+
+            wanted_versions = ("latest", "4.4", "4.2") if args.version == "all" else (args.version,)
+            for got in fetch_dictionaries(args.dir, wanted_versions):
+                print(got.to_text())
         elif args.cmd == "app":
             from concord.app_server import serve as serve_app
 

@@ -10,14 +10,13 @@ leaves the machine" is enforced, not just promised. Nothing in the output is tim
 from __future__ import annotations
 
 import contextlib
-import os
 import socket
 from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
 from concord.diagnose import Diagnosis, diagnose
-from concord.fixdict import ENV_DIR, FixDictionary, dictionary_path, load_dictionary
+from concord.fixdict import FixDictionary, dictionary_path, load_dictionary
 from concord.html import read_html
 from concord.pdf import Page, read_pdf
 from concord.roe import build_roe, write_roe_orchestra
@@ -62,9 +61,7 @@ def _pages(path: Path) -> list[Page]:
 
 
 def _dictionary(version: str, dict_dir: str | None) -> tuple[FixDictionary | None, str]:
-    """The dictionary from ``--dict-dir`` or the environment only: no default, never fetched."""
-    if not dict_dir and not os.environ.get(ENV_DIR):
-        return None, f"dictionary audit skipped: no --dict-dir or {ENV_DIR} given"
+    """The dictionary by the usual lookup (D58); never fetched here, only read."""
     try:
         return load_dictionary(dictionary_path(version, dict_dir)), "FIX dictionary: loaded"
     except ValueError as exc:
