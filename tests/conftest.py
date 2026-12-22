@@ -50,3 +50,15 @@ def orchestra_schema() -> etree.XMLSchema:
     parser = etree.XMLParser(no_network=True, resolve_entities=False)
     doc = etree.fromstring(text.encode(), parser, base_url=str(repo))
     return etree.XMLSchema(doc)
+
+
+@pytest.fixture
+def no_dictionary(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """A world with no FIX dictionary anywhere: no env var, no repo cache, an empty user folder."""
+    home = tmp_path / "home"
+    home.mkdir()
+    monkeypatch.chdir(tmp_path)  # the repo-relative cache path no longer resolves
+    monkeypatch.delenv("CONCORD_FIX_DICT_DIR", raising=False)
+    for var in ("HOME", "USERPROFILE", "XDG_CACHE_HOME", "LOCALAPPDATA"):
+        monkeypatch.setenv(var, str(home))
+    return home

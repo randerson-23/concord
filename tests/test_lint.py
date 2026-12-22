@@ -100,7 +100,7 @@ def test_reader_keeps_fields_code_sets_and_union_types(dicts) -> None:
 
 
 def test_reader_errors_are_clear(tmp_path: Path) -> None:
-    with pytest.raises(DictionaryError, match=r"not found.*git fetch"):
+    with pytest.raises(DictionaryError, match=r"not found.*concord dict fetch"):
         load_dictionary(tmp_path / "nope.xml")
     bad = tmp_path / "bad.xml"
     bad.write_text("<a><b></a>", encoding="utf-8")

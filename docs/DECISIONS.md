@@ -806,3 +806,22 @@ otherwise), and the token must be in the URL. The index lists each conversion wi
 commands print the same one-line verdict to stderr when it is not `ok`. **Local check (2026-12-21, public PDFs,
 algo mode):** `nyse-pillar-to-algo-fix` (20 pages, 22 tables, 102 fields) gives `looks_like_roe`;
 `saxotraderpro-algoguide` (12 pages, 0 tables, 0 fields) gives `looks_like_prose`. No new dependency.
+
+## D58 · 2026-12-22 · `concord dict fetch`: one command to get the FIX dictionary
+
+`concord dict fetch [--dir DIR] [--version 4.2|4.4|latest|all]` (`concord.dictfetch`) downloads the three Orchestra
+files the code reads, from `raw.githubusercontent.com` at the commit pinned in `corpus/sources.yaml`
+(`cd24169a...`), through the same `corpus.http_get` as the other fetchers. Each file is checked against a byte
+count and a SHA-256 recorded in code (latest 8,622,579 bytes, 4.4 1,517,010, 4.2 672,357) and written atomically
+(temporary file, then rename) only if both match; a mismatch raises and leaves nothing behind, and a file that is
+already correct is left alone (`current`). Its help says it uses the network, and it is the only part of the
+dictionary handling that does. **Where files go:** the per-user folder, `%LOCALAPPDATA%\concord\fix-dict` on
+Windows, else `$XDG_CACHE_HOME/concord/fix-dict` or `~/.cache/concord/fix-dict`, flat, with the names in
+`fixdict.DICTIONARY_FILES`; never inside the repository (D7, D21). **Lookup order**, for everything that reads a
+dictionary: `--dict-dir`, then `CONCORD_FIX_DICT_DIR` (both win even if empty, as before), then the repository
+cache path `corpus/cache/fix-orchestra-dictionaries/FIX Standard` if the file is there, then the per-user
+folder if it is there. `concord roe` and `concord app` therefore use a fetched dictionary by default; the app
+index says "FIX dictionary: found" or "not found (run `uv run concord dict fetch`)". The error text for a missing
+dictionary now says "run `concord dict fetch`" instead of the five-step `git` commands. Tests use a fake fetcher
+and a `no_dictionary` fixture (no env var, no repo cache, an empty user folder), so they pass with or without a
+developer's cache. **Live check (2026-12-22):** all three files downloaded and matched. No new dependency.

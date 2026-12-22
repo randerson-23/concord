@@ -21,6 +21,15 @@ uv run concord roe "C:\path\to\your-spec.pdf" --out out
 start out\site\index.html
 ```
 
+One-time, so Concord can check and type standard FIX tags (this is the only step that uses the network; it
+downloads three files from the FIX Trading Community's public repository and checks each against a recorded hash):
+
+```powershell
+uv run concord dict fetch
+```
+
+Without it everything still runs; tag types the table omits stay text and the audit skips the name and type checks.
+
 Tip: in File Explorer, Shift + right-click the PDF and choose **Copy as path**, then paste it between the
 quotes. Concord reads and writes UTF-8 on every platform, so curly quotes in your PDF are kept as they are.
 

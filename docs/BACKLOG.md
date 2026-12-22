@@ -707,7 +707,7 @@ Every item must leave `uv run ruff check .`, `uv run ruff format --check .` and
     - No new dependency. Green on both CI legs.
     Done (D57). Follow-up: the verdict rules are first guesses on two documents; tune them with more
     real PDFs the owner reports back (counts only, never content).
-45. `todo` **`concord dict fetch`: get the FIX dictionary once, so the app and `roe` use it by default.**
+45. `done 2026-12-22` **`concord dict fetch`: get the FIX dictionary once, so the app and `roe` use it by default.**
     (Added 2026-12-21.) Without the FIX Orchestra dictionary, the table spec leaves types as String
     and the audit skips the name and type checks. Today the fix is a five-step `git` command (see the
     note `tables` prints). On the owner's Windows work PC that is enough friction that it will be
@@ -747,6 +747,7 @@ Every item must leave `uv run ruff check .`, `uv run ruff format --check .` and
       is followed; the app index shows found and not found.
     - `docs/quickstart-roe.md`: add the one PowerShell line.
     - No new dependency (use `urllib.request`). Green on both CI legs.
+    Done (D58). Live check: all three files downloaded and matched their hashes.
 43. `done 2026-12-20` **`concord app`: a local page where you pick a PDF and get the converted spec, offline.**
     (Added 2026-12-20.) The owner asked on 2026-12-19 for "an interface that I can use to upload a
     PDF". Every feature is a command today. D47 says lead with the local converter, and the owner

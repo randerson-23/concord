@@ -76,7 +76,7 @@ def test_fix_field_errors_say_what_to_do(dicts: Path, tmp_path: Path) -> None:
         fix_field(847, "4.2", dicts)
     with pytest.raises(ToolError, match="expected one of"):
         fix_field(38, "9.9", dicts)
-    with pytest.raises(ToolError, match=r"dictionary file not found.*fetch it with"):
+    with pytest.raises(ToolError, match=r"dictionary file not found.*concord dict fetch"):
         fix_field(38, "latest", tmp_path / "missing")
 
 
