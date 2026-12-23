@@ -825,3 +825,27 @@ index says "FIX dictionary: found" or "not found (run `uv run concord dict fetch
 dictionary now says "run `concord dict fetch`" instead of the five-step `git` commands. Tests use a fake fetcher
 and a `no_dictionary` fixture (no env var, no repo cache, an empty user folder), so they pass with or without a
 developer's cache. **Live check (2026-12-22):** all three files downloaded and matched. No new dependency.
+
+## D59 · 2026-12-23 · `concord check`: a broker's FIXatdl against its own document
+
+`concord check FIXATDL PDF [--source-id] [--out DIR] [--format text|json] [--fix-version] [--dict-dir]`
+(`concord.check`) reads the FIXatdl with the hardened reader and the document with the `tables --to spec` code
+(`spec_folder.spec_from_document`, now shared by both), inside `no_network()`, and reports each difference as "the
+FIXatdl says X, the document says Y (page N, quote)". **Kinds:** `missing_in_atdl`, `extra_in_atdl`,
+`wire_value_differs`, `tag_differs`, `type_differs`, `required_differs`, `enum_missing_in_atdl`,
+`enum_extra_in_atdl`. Each finding carries its `Strategy[...]/Parameter[...]` location, both values and the
+document's `Citation` (page and quote). **Matching** is written for a check, not copied from `diff_specs`
+(whose inline rename detection is tied to old/new): strategies by wire value when it names exactly one strategy on
+each side, then by normalised name; parameters by tag likewise, then by name; `diff_specs` is unchanged. **Judgement
+rules, so a check is not noisy:** a document type of String claims nothing (it is the default when a table says
+nothing) and a type is a finding only when the two types are in incompatible families (`lint.types_conflict`);
+`required_differs` is only "the document calls it required and the FIXatdl does not", because an unstated Required
+column reads as false; enum comparison happens only when the document lists values. **No guesses:** a finding about a
+document fact with no citation is not a mismatch, it goes to `unverified` ("not judged"). **Exit codes:** 0 no
+findings, 1 findings, 2 an error or a document whose diagnosis (D57) is not `ok` (it says why instead of listing every
+strategy as missing). `--out` writes `check.json`, `check.html` (counts by kind, one row per finding with its page and
+quote, no JavaScript) and `style.css`. **App:** a third choice, "Check a FIXatdl against this PDF", with a second file
+input; the FIXatdl must parse (400 otherwise), names are checked as for the PDF, a non-checkable PDF is a 400 with the
+reason, and the result is `check.html`; `/reconvert` refuses `check`. **Local check (2026-12-23, cached Saxo tag
+page):** the table spec's own FIXatdl output against the page gives no differences; changing VWAP's wire value to 99
+gives one `wire_value_differs` at `Strategy[@name='VWAP']` with page 3 and the quote `'1' = VWAP`. No new dependency.

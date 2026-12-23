@@ -17,6 +17,7 @@ from concord.diagnose import write as write_diagnosis
 from concord.extract import ReviewItem
 from concord.fixdict import dictionary_path, load_dictionary
 from concord.html import read_html
+from concord.ir import AlgoSpec
 from concord.pdf import read_pdf
 from concord.tables import extract_fields
 from concord.tables_spec import build_algo_spec
@@ -36,14 +37,24 @@ def _is_html(path: Path) -> bool:
     return path.suffix.lower() in (".html", ".htm")
 
 
-def write_spec_folder(
+@dataclass
+class DocSpec:
+    """The spec read from one document, before anything is written."""
+
+    spec: AlgoSpec
+    review: list[ReviewItem]
+    diagnosis: Diagnosis
+    notes: list[str]
+
+
+def spec_from_document(
     source: str | Path,
     source_id: str,
-    out: str | Path,
     *,
     fix_version: str = "latest",
     dict_dir: str | Path | None = None,
-) -> SpecFolder:
+) -> DocSpec:
+    """Tables to a spec: the part of ``concord tables --to spec`` that needs no output folder."""
     src = Path(source)
     html = _is_html(src)
     kind = "html" if html else "pdf"
@@ -64,6 +75,30 @@ def write_spec_folder(
             f"types from the FIX dictionary ({wanted.label}) where the table states none: "
             + "; ".join(typed)
         )
+    pcount = sum(len(st.parameters) for st in algo.strategies)
+    diagnosis = diagnose(
+        pages,
+        report,
+        mode="algo",
+        strategy_table=not any(i.reason == "no_identifier" for i in items),
+        strategies=len(algo.strategies),
+        parameters=pcount,
+    )
+    return DocSpec(algo, items, diagnosis, notes)
+
+
+def write_spec_folder(
+    source: str | Path,
+    source_id: str,
+    out: str | Path,
+    *,
+    fix_version: str = "latest",
+    dict_dir: str | Path | None = None,
+) -> SpecFolder:
+    src = Path(source)
+    doc = spec_from_document(src, source_id, fix_version=fix_version, dict_dir=dict_dir)
+    algo, items, notes, diagnosis = doc.spec, doc.review, doc.notes, doc.diagnosis
+    kind = "html" if _is_html(src) else "pdf"
     root = Path(out)
     root.mkdir(parents=True, exist_ok=True)
     problem = write_outputs(root, algo)
@@ -79,13 +114,5 @@ def write_spec_folder(
         json.dumps(info, indent=2) + "\n", encoding="utf-8", newline="\n"
     )
     pcount = sum(len(st.parameters) for st in algo.strategies)
-    diagnosis = diagnose(
-        pages,
-        report,
-        mode="algo",
-        strategy_table=not any(i.reason == "no_identifier" for i in items),
-        strategies=len(algo.strategies),
-        parameters=pcount,
-    )
     write_diagnosis(root / "diagnosis.json", diagnosis)
     return SpecFolder(root, len(algo.strategies), pcount, items, diagnosis, notes)
