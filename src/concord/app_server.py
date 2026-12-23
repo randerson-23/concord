@@ -26,14 +26,21 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, quote, urlsplit
 
+from concord.check import run_check
 from concord.diagnose import Diagnosis, message
+from concord.fixatdl import FixatdlError, read_fixatdl
 from concord.fixdict import dictionary_path
 from concord.roe_kit import no_network, run_kit
 from concord.site import STYLE_CSS, slugify
 from concord.spec_folder import write_spec_folder
 
 MAX_UPLOAD = 50 * 1024 * 1024
-KINDS = {"algo": "Broker algo spec", "roe": "Rules of engagement"}
+KINDS = {
+    "algo": "Broker algo spec",
+    "roe": "Rules of engagement",
+    "check": "Check a FIXatdl against this PDF",
+}
+CONVERT_KINDS = ("algo", "roe")  # the kinds a saved PDF can be converted to again
 VERDICTS = {
     "ok": "",
     "looks_like_roe": "Looks like rules of engagement",
@@ -107,6 +114,8 @@ def _index(root: Path, token: str) -> Response:
     body = (
         f'<form method="post" action="/convert?t={t}" enctype="multipart/form-data">'
         '<p><input type="file" name="file" accept=".pdf,application/pdf" required></p>'
+        "<p><label>FIXatdl file, only to check it against the PDF: "
+        '<input type="file" name="atdl" accept=".xml,application/xml,text/xml"></label></p>'
         f'<p>{choices}</p><p><button type="submit">Convert</button></p></form>'
         "<p>Everything runs on this computer. Nothing is sent anywhere.</p>"
         f"<p>{_dictionary_note()}</p>"
@@ -201,7 +210,48 @@ def _convert(root: Path, token: str, headers: Mapping[str, str], body: bytes) ->
             raise ValueError(f"file: {name!r} is not a PDF (it does not start with %PDF-)")
     except ValueError as exc:
         return _text(400, str(exc))
+    if kind == "check":
+        return _check(root, token, fields, name, data)
     return _process(root, token, name, data, kind)
+
+
+def _check(
+    root: Path, token: str, fields: dict[str, tuple[str | None, bytes]], name: str, pdf: bytes
+) -> Response:
+    """Compare an uploaded FIXatdl with the uploaded PDF and show the differences."""
+    try:
+        if "atdl" not in fields or not fields["atdl"][1]:
+            raise ValueError("atdl: a FIXatdl file is required for a check")
+        aname = _safe_name(fields["atdl"][0])
+        adata = fields["atdl"][1]
+        read_fixatdl(adata)  # the hardened reader: no entities, no network; a bad file is a 400
+    except (ValueError, FixatdlError) as exc:
+        return _text(400, str(exc))
+    folder = _new_folder(root, slugify(Path(name).stem) or "document")
+    (folder / "source.pdf").write_bytes(pdf)
+    (folder / "atdl.xml").write_bytes(adata)
+    try:
+        run = run_check(
+            folder / "atdl.xml", folder / "source.pdf", source_id=folder.name, out=folder
+        )
+    except Exception as exc:  # shown without a traceback; the server keeps serving
+        shutil.rmtree(folder, ignore_errors=True)
+        page = _shell(
+            "The check failed",
+            f"<p>{escape(name)}: <code>{escape(type(exc).__name__)}: {escape(str(exc))}</code></p>"
+            f'<p><a href="/?t={quote(token)}">Back</a></p>',
+        )
+        return _html(500, page)
+    if run.blocked is not None:
+        shutil.rmtree(folder, ignore_errors=True)
+        return _text(400, f"{name}: {run.blocked}")
+    summary = f"{len(run.report.findings)} differences from {aname}"
+    meta = {"name": name, "kind": "check", "summary": summary, "verdict": "ok"}
+    (folder / "meta.json").write_text(
+        json.dumps(meta, indent=2) + "\n", encoding="utf-8", newline="\n"
+    )
+    target = f"/out/{folder.name}/check.html?t={quote(token)}"
+    return 303, {"Location": target, "Content-Length": "0"}, b""
 
 
 def _reconvert(root: Path, token: str, body: bytes) -> Response:
@@ -213,8 +263,8 @@ def _reconvert(root: Path, token: str, body: bytes) -> Response:
     folder, kind = form.get("folder", ""), form.get("kind", "")
     if not _DIR.match(folder):
         return _text(400, f"folder: expected a conversion folder name, got {folder!r}")
-    if kind not in KINDS:
-        return _text(400, f"kind: expected one of {sorted(KINDS)}, got {kind!r}")
+    if kind not in CONVERT_KINDS:
+        return _text(400, f"kind: expected one of {sorted(CONVERT_KINDS)}, got {kind!r}")
     base = root / folder
     try:
         data = (base / "source.pdf").read_bytes()

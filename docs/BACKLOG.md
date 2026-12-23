@@ -656,7 +656,7 @@ Every item must leave `uv run ruff check .`, `uv run ruff format --check .` and
     - The lint guard is in place. No new dependency (ruff is already a dev dependency).
     Done (D54): see DECISIONS. CI is green on `ubuntu-latest` 3.11 and `windows-latest` 3.14. Follow-up:
     none known; the owner should try the PowerShell block in `docs/quickstart-roe.md` on their machine.
-46. `todo` **`concord check`: does a broker's FIXatdl match its own PDF? Offline, with page citations.**
+46. `done 2026-12-23` **`concord check`: does a broker's FIXatdl match its own PDF? Offline, with page citations.**
     (Added 2026-12-23.) Items 43-45 made the offline converter easy to run on a desk PC. The next desk job
     it can do is the one the business plan sells: "verified". When a broker ships an algo FIXatdl file
     and a PDF, the desk loads the FIXatdl into its OMS and trusts that it matches the PDF. Often it
@@ -700,6 +700,8 @@ Every item must leave `uv run ruff check .`, `uv run ruff format --check .` and
     - Local check (not a test): the Saxo table spec (`concord demo saxo`) against its own FIXatdl output
       gives no findings. Record that and one planted change in the DECISIONS entry.
     - No new dependency. Green on both CI legs.
+    Done (D59). Follow-up: compare a FIXatdl with a prose guide's live-extracted spec (same check, the
+    document side comes from `extract`); and optionally compare labels and defaults.
 44. `done 2026-12-21` **`concord app`: explain an empty result, and offer the other mode with one click.**
     (Added 2026-12-21.) The PM ran the offline algo path (`tables --to spec`, which the app's **Broker
     algo spec** mode calls) on two public algo PDFs in the corpus. Both gave **0 strategies, 0

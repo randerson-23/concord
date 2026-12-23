@@ -281,6 +281,16 @@ def main(argv: list[str] | None = None) -> int:
     tb.add_argument(
         "--site", metavar="DIR", help="also write browsable pages (needs --to orchestra)"
     )
+    ck = sub.add_parser(
+        "check", help="does a broker's FIXatdl match its own PDF? offline, with page citations"
+    )
+    ck.add_argument("fixatdl", help="the broker's FIXatdl file")
+    ck.add_argument("pdf", help="the broker's specification PDF")
+    ck.add_argument("--source-id", help="id used in citations (default: the PDF's file name)")
+    ck.add_argument("--out", help="folder for check.json and check.html")
+    ck.add_argument("--format", choices=["text", "json"], default="text")
+    ck.add_argument("--fix-version", choices=["4.2", "4.4", "latest"], default="latest")
+    ck.add_argument("--dict-dir", help="directory holding the Orchestra dictionary files")
     dc = sub.add_parser("dict", help="the FIX dictionary used to check and type standard tags")
     dcs = dc.add_subparsers(dest="dict_cmd", required=True)
     df = dcs.add_parser(
@@ -351,6 +361,24 @@ def main(argv: list[str] | None = None) -> int:
             print(json.dumps(AlgoSpec.model_json_schema(), indent=2))
         elif args.cmd == "inspect":
             print(_inspect(_load(args.file)))
+        elif args.cmd == "check":
+            from concord.check import run_check
+
+            result = run_check(
+                args.fixatdl,
+                args.pdf,
+                source_id=args.source_id,
+                out=args.out,
+                fix_version=args.fix_version,
+                dict_dir=args.dict_dir,
+            )
+            for note in result.notes:
+                print(note, file=sys.stderr)
+            if result.blocked is not None:
+                print(f"error: {result.blocked}", file=sys.stderr)
+                return 2
+            print(result.report.to_json() if args.format == "json" else result.report.to_text())
+            return 1 if result.report.findings else 0
         elif args.cmd == "dict":
             from concord.dictfetch import fetch_dictionaries
 

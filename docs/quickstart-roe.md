@@ -44,6 +44,18 @@ engagement**, press Convert. It is the same offline converter as the commands ab
 results stay in the `concord-app` folder next to where you ran it (change it with `--root`). Press Ctrl+C in
 the window to stop it.
 
+### Does the broker's FIXatdl match the broker's PDF?
+
+```powershell
+uv run concord check "C:\path\to\broker.xml" "C:\path\to\broker.pdf" --out check
+```
+
+It reads both files on your computer, and lists each difference as "the FIXatdl says X, the document says Y (page N,
+quote)": a parameter or value the PDF has and the FIXatdl lacks, a different tag, type or wire value, a parameter the PDF
+calls required. Exit code 0 means no differences, 1 means differences, 2 means the PDF could not be checked (for example
+it has no strategy table). `concord app` has the same check as its third choice. A fact the PDF does not quote is listed
+as "not judged", never as a mismatch.
+
 Optional:
 
 - `--source-id acme-fix` names the document in citations (default: the file name).
