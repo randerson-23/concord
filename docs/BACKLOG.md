@@ -656,6 +656,50 @@ Every item must leave `uv run ruff check .`, `uv run ruff format --check .` and
     - The lint guard is in place. No new dependency (ruff is already a dev dependency).
     Done (D54): see DECISIONS. CI is green on `ubuntu-latest` 3.11 and `windows-latest` 3.14. Follow-up:
     none known; the owner should try the PowerShell block in `docs/quickstart-roe.md` on their machine.
+46. `todo` **`concord check`: does a broker's FIXatdl match its own PDF? Offline, with page citations.**
+    (Added 2026-12-23.) Items 43-45 made the offline converter easy to run on a desk PC. The next desk job
+    it can do is the one the business plan sells: "verified". When a broker ships an algo FIXatdl file
+    and a PDF, the desk loads the FIXatdl into its OMS and trusts that it matches the PDF. Often it
+    doesn't (a missing enum value, a different tag, a parameter the PDF calls required). Concord already
+    reads FIXatdl (`convert`), converts the PDF (`tables --to spec`), and diffs two specs (`diff_specs`).
+    What is missing is the framing and the report: `diff` speaks of "old/new" and "breaking", while a
+    check says "the FIXatdl says X; the PDF says Y (page N, quote)".
+    Do this:
+    - `concord.check.check_specs(atdl: AlgoSpec, doc: AlgoSpec) -> CheckReport`:
+      - Reuse `diff_specs`'s matching (strategies by wire value, then name; parameters by tag, then
+        name), refactored into a shared helper if needed. Do not copy it.
+      - Each finding has a `kind`, one of:
+        - `missing_in_atdl`: the PDF has a strategy or parameter the FIXatdl lacks;
+        - `extra_in_atdl`: the reverse;
+        - `tag_differs`, `type_differs`, `required_differs`;
+        - `enum_missing_in_atdl`, `enum_extra_in_atdl`: a value present on one side only;
+        - `wire_value_differs`.
+      - Each finding also carries the `Strategy[@name='X']/Parameter[@name='Y']` location, the FIXatdl
+        value, the PDF value, and the PDF side's `Citation` (page and quote) when it has one.
+      - A PDF-side fact with no citation is never reported as a mismatch. It goes to `unverified`.
+    - CLI: `concord check FIXATDL PDF [--out DIR] [--format text|json]`.
+      - The PDF side runs the same code as `tables --to spec` inside `no_network()`.
+      - Exit 0 when there are no findings, 1 when there are findings, 2 on an error.
+      - `--out` writes `check.json` and a small `check.html` page (shared `style.css`, no JS). It has
+        one row per finding, its PDF page and quote, and a summary count by kind at the top.
+      - When the PDF diagnosis (item 44) is not `ok`, say so and stop with exit 2. Do not report
+        "everything is missing".
+    - `concord app`: add a third choice, **Check a FIXatdl against this PDF**, with a second file input
+      (`.xml`).
+      - The FIXatdl is parsed by the existing hardened reader (no entities, no network).
+      - The cap and name checks are as for the PDF.
+      - The result page is `check.html`.
+    Acceptance:
+    - Build a FIXatdl from the existing synthetic table fixture's spec (the writer), then change it in
+      code with one case per `kind`. Each case gives exactly that finding, with the right location and
+      PDF page.
+    - The unmodified round trip gives no findings (exit 0).
+    - An uncited PDF fact goes to `unverified`, not to findings.
+    - App test via `handle`: two-file upload gives a page listing the planted finding; a non-XML second
+      file gives 400.
+    - Local check (not a test): the Saxo table spec (`concord demo saxo`) against its own FIXatdl output
+      gives no findings. Record that and one planted change in the DECISIONS entry.
+    - No new dependency. Green on both CI legs.
 44. `done 2026-12-21` **`concord app`: explain an empty result, and offer the other mode with one click.**
     (Added 2026-12-21.) The PM ran the offline algo path (`tables --to spec`, which the app's **Broker
     algo spec** mode calls) on two public algo PDFs in the corpus. Both gave **0 strategies, 0
