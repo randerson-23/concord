@@ -6,11 +6,12 @@
 
 ## Last run
 
-**2026-12-22 (daily firing) — one command for the FIX dictionary (backlog 45, D58).** Worker added `concord dict fetch`:
-it downloads the three FIX dictionary files once into a per-user folder (on Windows `%LOCALAPPDATA%\concord\fix-dict`),
-checks each against a recorded hash, and from then on `concord roe`, `concord app` and the table converter find them
-without any flag. The app's front page says whether the dictionary is found. Checked live: all three files matched.
-Try it once: `uv run concord dict fetch`. No new dependency. No `todo` item is left; the PM sets the next.
+**2026-12-23 (daily firing) — check a broker's FIXatdl against its PDF (backlog 46, D59).** Worker added `concord check FIXATDL
+PDF` (and a third choice in `concord app`): it reads both on your computer and lists every difference as "the FIXatdl
+says X, the PDF says Y (page N, quote)": a missing or extra parameter, a different tag, type, wire value or enum value, a
+parameter the PDF calls required. A PDF fact with no quote is never called a mismatch, and a PDF with no strategy table
+stops with the reason instead of listing everything as missing. On Saxo's public page, its own FIXatdl gives no
+differences and a planted wire-value change is found with its page and quote. No new dependency.
 
 ## Needs owner
 
