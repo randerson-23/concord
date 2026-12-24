@@ -107,3 +107,15 @@ Needs owner 10.
   check that Concord's FIXatdl output renders, and a possible partner. Not acted on; no outreach without the
   owner. <https://www.fixsim.com/userguide/algotickets>
 - Next check: 2027-01-02.
+
+## 2026-12-24 (PM note: public broker FIXatdl files)
+
+- Searched for broker FIXatdl files published openly. None found: brokers send them to clients
+  directly, and the only public ones are the FIX Trading Community sample and the open-source test
+  fixtures already in `corpus/sources.yaml`. A distribution portal was announced years ago (Rapid
+  Addition); nothing public is listed there. FIXSIM renders uploaded broker files, a paid feature.
+- So `concord check` (46) has no public real-world pair. A desk-side health check of files it already
+  holds (`concord doctor`, item 47) needs none. Sources: https://en.wikipedia.org/wiki/FIXatdl,
+  https://forum.fixtrading.org/t/broker-dealers-actively-supporting-fixatdl/1477,
+  https://www.fixsim.com/userguide/algotickets
+- Next check: 2027-01-02 (unchanged).
