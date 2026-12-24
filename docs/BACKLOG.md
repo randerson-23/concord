@@ -656,6 +656,52 @@ Every item must leave `uv run ruff check .`, `uv run ruff format --check .` and
     - The lint guard is in place. No new dependency (ruff is already a dev dependency).
     Done (D54): see DECISIONS. CI is green on `ubuntu-latest` 3.11 and `windows-latest` 3.14. Follow-up:
     none known; the owner should try the PowerShell block in `docs/quickstart-roe.md` on their machine.
+47. `done 2026-12-24` **`concord doctor`: health-check a folder of broker FIXatdl files, offline, with no PDF needed.**
+    (Added 2026-12-24.) Item 46 checks a FIXatdl against its PDF. The PM searched on 2026-12-24 and found
+    no public broker FIXatdl/PDF pair; brokers hand their files to clients directly. A desk, though,
+    already holds a folder of broker FIXatdl files, often with no current PDF next to them. The first
+    question it has is "will these load and behave in my OMS?" That can be answered from the files alone.
+    Concord already has the pieces:
+    - the hardened reader, which collects `warnings` (for example a control bound to an unknown
+      parameter);
+    - `lint_spec` against the FIX dictionary (now found by default, item 45);
+    - optional XSD validation (`CONCORD_FIXATDL_XSD_DIR`, D7: fetched, never committed).
+    Do this:
+    - `concord.doctor.doctor_file(path) -> DoctorReport`. Each finding has a `severity` (error or
+      warning), a `kind`, a location (`Strategy[@name='X']/Parameter[@name='Y']`) and a message saying
+      what was expected. Report every check below as a finding, never as an exception:
+      - parse failure (with the reader's location);
+      - XSD errors when `CONCORD_FIXATDL_XSD_DIR` is set (otherwise one note: "schema not checked");
+      - the reader's warnings;
+      - two parameters in one strategy on the same `fixTag`;
+      - two strategies with the same wire value;
+      - duplicate `wireValue` or `enumID` in one parameter's enum;
+      - `minValue` greater than `maxValue`;
+      - a default (or `constValue`) outside the enum, outside min/max, or not parseable as the type;
+      - a required parameter with no control in the layout and no `constValue` (the trader cannot
+        set it);
+      - a StrategyEdit or StateRule that refers to a parameter or control that does not exist;
+      - a custom tag under 5000 (lint already flags standard tags, so reuse it, do not duplicate);
+      - and `lint_spec` findings, passed through with their own kinds.
+    - CLI: `concord doctor PATH... [--out DIR] [--format text|json]`.
+      - A path may be a file or a folder (`*.xml`, not recursive).
+      - Exit 0 when there are no errors, 1 when there are errors, 2 when a path is unreadable.
+      - Text output is one line per finding, grouped by file, with a count per file at the end.
+      - `--out` writes `doctor.json` and `doctor.html` (shared `style.css`, no JS). The page has one
+        table per file and a summary at the top: files, errors, warnings, strategies, parameters.
+    - Runs inside `no_network()`. Leave the `concord app` hook for a follow-up.
+    Acceptance:
+    - One small synthetic FIXatdl fixture per check above (or one fixture mutated in code, preferred).
+      Each gives exactly its finding at the right location.
+    - A clean file (the writer's output for the existing synthetic spec) gives no errors.
+    - Malformed XML and an XXE attempt each give a parse-failure finding, not a crash and not a fetch.
+    - A folder run over a clean file, a faulty file and a non-XML file gives the right counts and exit 1.
+    - Local check (not a test): run it on the public FIXatdl fixtures already in `corpus/sources.yaml`
+      (`atdl4j-test-examples`, `fixportal-fixatdl-fixtures`, fetched into `corpus/cache`) and record the
+      counts and any real defects in the DECISIONS entry. The deliberate negatives must be flagged.
+    - No new dependency. Green on both CI legs.
+    Done (D60). Follow-up: a `concord app` hook (upload a FIXatdl, see the findings); run the XSD check in CI
+    when the XSD license is confirmed (STATUS 6).
 46. `done 2026-12-23` **`concord check`: does a broker's FIXatdl match its own PDF? Offline, with page citations.**
     (Added 2026-12-23.) Items 43-45 made the offline converter easy to run on a desk PC. The next desk job
     it can do is the one the business plan sells: "verified". When a broker ships an algo FIXatdl file

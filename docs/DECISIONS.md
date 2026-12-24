@@ -849,3 +849,29 @@ input; the FIXatdl must parse (400 otherwise), names are checked as for the PDF,
 reason, and the result is `check.html`; `/reconvert` refuses `check`. **Local check (2026-12-23, cached Saxo tag
 page):** the table spec's own FIXatdl output against the page gives no differences; changing VWAP's wire value to 99
 gives one `wire_value_differs` at `Strategy[@name='VWAP']` with page 3 and the quote `'1' = VWAP`. No new dependency.
+
+## D60 · 2026-12-24 · `concord doctor`: health-check FIXatdl files from the files alone
+
+`concord doctor PATH... [--out DIR] [--format text|json]` (`concord.doctor`) reads each file (or each `*.xml`
+directly in a folder) inside `no_network()` and reports **findings** (severity `error`, `warning` or `note`, a
+kind, a `Strategy[@name=...]/Parameter[@name=...]` location and a message); a problem is never an exception.
+**Checks:** `parse_failure` (hardened parser; the message gives the line); `doctype` (a DOCTYPE or internal
+subset is refused, so an XXE file is a finding and nothing is read or fetched); `schema_error` against the
+FIXatdl 1.1 XSDs when `CONCORD_FIXATDL_XSD_DIR` is set, else one `schema_not_checked` note (D7: the XSDs are
+fetched, never committed); from the raw XML, so they work when the reader fails: `duplicate_enum_wire_value`,
+`duplicate_enum_id`, `required_not_settable` (a `use="required"` parameter with no control and no `constValue`)
+and `bad_reference` (a StateRule edit naming a control or parameter that does not exist); from the reader:
+`read_failure` and its warnings (`bad_reference` when it says a rule or control refers to something unknown,
+else `reader_warning`); from the IR: `duplicate_tag` and `duplicate_wire_value` (warnings, because D20 allows both and
+public files use them), `min_gt_max`, `default_outside_enum` (default or `constValue`), `default_not_type` and
+`default_out_of_range`; then `lint_spec` (D21), passed through as `lint`, or one `dictionary_not_found` note.
+Two judgements: FIXatdl's own `{NULL}` (and an empty value) means "no default", and a percentage entered as 25 may be
+0.25 on the wire when `multiplyBy100` is set, so either reading may fit the bounds. **Output:** text (one line per
+finding, grouped by file, a count per file), JSON, and with `--out` `doctor.json`, `doctor.html` (summary of files,
+errors, warnings, strategies and parameters, then one table per file) and `style.css`. **Exit:** 0 no errors, 1 errors,
+2 a path that is not a file or folder. **Local check (2026-12-24):** the 28 public FIXatdl files in the two fixture
+repos (`atdl4j-test-examples`, `fixportal-fixatdl-fixtures`; 84 strategies, 483 parameters): 6 errors in 3 files and
+30 warnings. `invalid-schema.xml`, the deliberate negative, is flagged (`read_failure`: Strategy without @name);
+`regions-enums.xml` has the 4 lint errors D24 already recorded (tags 59, 54 and 40 typed int where FIX says char);
+`Example_Numeric_Tests.xml` has one default outside its bounds; the warnings are 18 shared wire values and 1 shared
+tag (D20) and 11 lint warnings. No new dependency.
