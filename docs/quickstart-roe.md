@@ -56,6 +56,18 @@ calls required. Exit code 0 means no differences, 1 means differences, 2 means t
 it has no strategy table). `concord app` has the same check as its third choice. A fact the PDF does not quote is listed
 as "not judged", never as a mismatch.
 
+### Will a broker's FIXatdl files load?
+
+```powershell
+uv run concord doctor "C:\path\to\folder-of-broker-files" --out doctor
+```
+
+It reads every `*.xml` file in the folder (or the files you name) on your computer, with no PDF needed, and lists what is
+wrong: XML that does not parse, duplicate enum values, a minimum above a maximum, a default outside its range or list,
+a required parameter nobody can set, a rule that names a control that does not exist, and standard FIX tags with the wrong
+type or name (needs the dictionary; see `concord dict fetch`). Exit code 0 means no errors, 1 means errors, 2 means a path
+could not be read. `doctor.html` in the output folder has one table per file.
+
 Optional:
 
 - `--source-id acme-fix` names the document in citations (default: the file name).

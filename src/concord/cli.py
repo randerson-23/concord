@@ -281,6 +281,10 @@ def main(argv: list[str] | None = None) -> int:
     tb.add_argument(
         "--site", metavar="DIR", help="also write browsable pages (needs --to orchestra)"
     )
+    dr = sub.add_parser("doctor", help="health-check broker FIXatdl files: offline, no PDF needed")
+    dr.add_argument("paths", nargs="+", help="FIXatdl files, or folders of *.xml files")
+    dr.add_argument("--out", help="folder for doctor.json and doctor.html")
+    dr.add_argument("--format", choices=["text", "json"], default="text")
     ck = sub.add_parser(
         "check", help="does a broker's FIXatdl match its own PDF? offline, with page citations"
     )
@@ -361,6 +365,30 @@ def main(argv: list[str] | None = None) -> int:
             print(json.dumps(AlgoSpec.model_json_schema(), indent=2))
         elif args.cmd == "inspect":
             print(_inspect(_load(args.file)))
+        elif args.cmd == "doctor":
+            from concord import doctor
+            from concord.roe_kit import no_network
+            from concord.site import STYLE_CSS
+
+            try:
+                files = doctor.collect(args.paths)
+            except OSError as exc:
+                print(f"error: {exc}", file=sys.stderr)
+                return 2
+            with no_network():
+                reports = [doctor.doctor_file(f) for f in files]
+            if args.out:
+                folder = Path(args.out)
+                folder.mkdir(parents=True, exist_ok=True)
+                (folder / "doctor.json").write_text(
+                    doctor.to_json(reports), encoding="utf-8", newline="\n"
+                )
+                (folder / "doctor.html").write_text(
+                    doctor.to_html(reports), encoding="utf-8", newline="\n"
+                )
+                (folder / "style.css").write_text(STYLE_CSS, encoding="utf-8", newline="\n")
+            print(doctor.to_json(reports) if args.format == "json" else doctor.to_text(reports))
+            return 1 if any(r.errors for r in reports) else 0
         elif args.cmd == "check":
             from concord.check import run_check
 

@@ -656,7 +656,7 @@ Every item must leave `uv run ruff check .`, `uv run ruff format --check .` and
     - The lint guard is in place. No new dependency (ruff is already a dev dependency).
     Done (D54): see DECISIONS. CI is green on `ubuntu-latest` 3.11 and `windows-latest` 3.14. Follow-up:
     none known; the owner should try the PowerShell block in `docs/quickstart-roe.md` on their machine.
-47. `todo` **`concord doctor`: health-check a folder of broker FIXatdl files, offline, with no PDF needed.**
+47. `done 2026-12-24` **`concord doctor`: health-check a folder of broker FIXatdl files, offline, with no PDF needed.**
     (Added 2026-12-24.) Item 46 checks a FIXatdl against its PDF. The PM searched on 2026-12-24 and found
     no public broker FIXatdl/PDF pair; brokers hand their files to clients directly. A desk, though,
     already holds a folder of broker FIXatdl files, often with no current PDF next to them. The first
@@ -700,6 +700,8 @@ Every item must leave `uv run ruff check .`, `uv run ruff format --check .` and
       (`atdl4j-test-examples`, `fixportal-fixatdl-fixtures`, fetched into `corpus/cache`) and record the
       counts and any real defects in the DECISIONS entry. The deliberate negatives must be flagged.
     - No new dependency. Green on both CI legs.
+    Done (D60). Follow-up: a `concord app` hook (upload a FIXatdl, see the findings); run the XSD check in CI
+    when the XSD license is confirmed (STATUS 6).
 46. `done 2026-12-23` **`concord check`: does a broker's FIXatdl match its own PDF? Offline, with page citations.**
     (Added 2026-12-23.) Items 43-45 made the offline converter easy to run on a desk PC. The next desk job
     it can do is the one the business plan sells: "verified". When a broker ships an algo FIXatdl file

@@ -47,3 +47,7 @@ select = ["E", "F", "I", "B", "UP", "SIM", "RUF", "PLW1514"]
 # PLW1514 (a text read or write must name its encoding: Windows defaults to cp1252) is a preview rule
 preview = true
 explicit-preview-rules = true
+
+[tool.ruff.lint.per-file-ignores]
+# doctor.py holds one-line finding messages that read better unbroken
+"src/concord/doctor.py" = ["E501"]
