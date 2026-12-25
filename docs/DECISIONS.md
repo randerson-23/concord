@@ -875,3 +875,20 @@ repos (`atdl4j-test-examples`, `fixportal-fixatdl-fixtures`; 84 strategies, 483 
 `regions-enums.xml` has the 4 lint errors D24 already recorded (tags 59, 54 and 40 typed int where FIX says char);
 `Example_Numeric_Tests.xml` has one default outside its bounds; the warnings are 18 shared wire values and 1 shared
 tag (D20) and 11 lint warnings. No new dependency.
+
+## D61 · 2026-12-25 · `concord app` takes FIXatdl files with no PDF: health-check one, compare two
+
+`concord.diff_html.render_diff(report, old_name, new_name)` writes a static page (shared `style.css`, no JavaScript,
+all text escaped): counts by severity at the top, then a table per severity, breaking first, one row per change with its
+location, kind, old and new value. `concord diff OLD NEW --out DIR` now also writes `diff.json`, `diff.html` and
+`style.css`; the text or JSON printed is unchanged. **App:** a second form, **FIXatdl files (no PDF)**, posts to
+`/fixatdl` with a `mode`: `doctor` (one `.xml`, `doctor_bytes`, result `doctor.html`) or `diff` (an old and a new `.xml`,
+`read_fixatdl` then `diff_specs`, result `diff.html`). The D56 rules apply: token in the URL for a POST, the upload
+cap, the raw file name checked (no folders, no `..`), and everything inside `no_network()`. **Uploads must look like
+XML** (first non-space character after an optional BOM is `<`; otherwise 400) **and must have no DOCTYPE** (400 for both
+modes, so an XXE file is refused before anything reads it; `concord doctor` on the command line still reports it as a
+finding). A file that parses badly is a `parse_failure` finding in doctor mode, but a 500 page naming the file and the
+reader's message in diff mode (the half-made folder is removed and the server keeps serving). Each run is stored as
+`root/<slug>-<n>/` with the uploads, the outputs and a `meta.json` (`kind` `doctor` or `diff`, a `summary` such as
+"3 errors, 5 warnings" or "2 breaking, 4 other", and the `page` the index links to; the check kind now records its page
+too, so its index link no longer pointed at a site that does not exist). No new dependency.

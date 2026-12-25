@@ -180,6 +180,7 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="also report citations that moved (page or quote) for the same source",
     )
+    d.add_argument("--out", help="also write diff.json and diff.html into this folder")
     v = sub.add_parser("verify", help="check every citation quote appears on its cited PDF page")
     v.add_argument("spec")
     v.add_argument(
@@ -479,6 +480,20 @@ def main(argv: list[str] | None = None) -> int:
             else:
                 report = diff_specs(_load(args.old), _load(args.new), provenance=args.provenance)
             print(report.to_json() if args.format == "json" else report.to_text())
+            if args.out:
+                from concord.diff_html import render_diff
+                from concord.site import STYLE_CSS
+
+                folder = Path(args.out)
+                folder.mkdir(parents=True, exist_ok=True)
+                names = (Path(args.old).name, Path(args.new).name)
+                (folder / "diff.json").write_text(
+                    report.to_json() + "\n", encoding="utf-8", newline="\n"
+                )
+                (folder / "diff.html").write_text(
+                    render_diff(report, *names), encoding="utf-8", newline="\n"
+                )
+                (folder / "style.css").write_text(STYLE_CSS, encoding="utf-8", newline="\n")
             if args.fail_on_breaking and report.has_breaking:
                 return 2
         elif args.cmd == "verify":

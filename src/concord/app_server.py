@@ -28,6 +28,11 @@ from urllib.parse import parse_qs, quote, urlsplit
 
 from concord.check import run_check
 from concord.diagnose import Diagnosis, message
+from concord.diff import diff_specs
+from concord.diff_html import render_diff
+from concord.doctor import doctor_bytes
+from concord.doctor import to_html as doctor_html
+from concord.doctor import to_json as doctor_json
 from concord.fixatdl import FixatdlError, read_fixatdl
 from concord.fixdict import dictionary_path
 from concord.roe_kit import no_network, run_kit
@@ -40,6 +45,7 @@ KINDS = {
     "roe": "Rules of engagement",
     "check": "Check a FIXatdl against this PDF",
 }
+LABELS = {**KINDS, "doctor": "FIXatdl health check", "diff": "FIXatdl comparison"}
 CONVERT_KINDS = ("algo", "roe")  # the kinds a saved PDF can be converted to again
 VERDICTS = {
     "ok": "",
@@ -100,8 +106,9 @@ def _index(root: Path, token: str) -> Response:
     rows = []
     for name, meta in _conversions(root):
         shown = escape(str(meta.get("name")))
-        link = f'<a href="/out/{escape(name)}/site/index.html?t={t}">{shown}</a>'
-        kind = KINDS.get(str(meta.get("kind")), "")
+        page = escape(str(meta.get("page") or "site/index.html"))
+        link = f'<a href="/out/{escape(name)}/{page}?t={t}">{shown}</a>'
+        kind = LABELS.get(str(meta.get("kind")), "")
         rows.append(
             f"<li>{link} <small>{escape(kind)}. {escape(str(meta.get('summary', '')))}."
             f"{_verdict_note(meta)}</small></li>"
@@ -117,6 +124,16 @@ def _index(root: Path, token: str) -> Response:
         "<p><label>FIXatdl file, only to check it against the PDF: "
         '<input type="file" name="atdl" accept=".xml,application/xml,text/xml"></label></p>'
         f'<p>{choices}</p><p><button type="submit">Convert</button></p></form>'
+        "<h2>FIXatdl files (no PDF)</h2>"
+        f'<form method="post" action="/fixatdl?t={t}" enctype="multipart/form-data">'
+        '<p><label><input type="radio" name="mode" value="doctor" checked> '
+        "Health-check a FIXatdl</label><br>"
+        '<input type="file" name="file" accept=".xml,application/xml,text/xml"></p>'
+        '<p><label><input type="radio" name="mode" value="diff"> '
+        "Compare two versions</label><br>"
+        '<label>Old <input type="file" name="old" accept=".xml,application/xml,text/xml"></label> '
+        '<label>New <input type="file" name="new" accept=".xml,application/xml,text/xml"></label>'
+        '</p><p><button type="submit">Run</button></p></form>'
         "<p>Everything runs on this computer. Nothing is sent anywhere.</p>"
         f"<p>{_dictionary_note()}</p>"
         "<h2>Earlier conversions</h2>"
@@ -246,12 +263,97 @@ def _check(
         shutil.rmtree(folder, ignore_errors=True)
         return _text(400, f"{name}: {run.blocked}")
     summary = f"{len(run.report.findings)} differences from {aname}"
-    meta = {"name": name, "kind": "check", "summary": summary, "verdict": "ok"}
+    meta = {
+        "name": name,
+        "kind": "check",
+        "summary": summary,
+        "verdict": "ok",
+        "page": "check.html",
+    }
     (folder / "meta.json").write_text(
         json.dumps(meta, indent=2) + "\n", encoding="utf-8", newline="\n"
     )
     target = f"/out/{folder.name}/check.html?t={quote(token)}"
     return 303, {"Location": target, "Content-Length": "0"}, b""
+
+
+def _xml_upload(fields: dict[str, tuple[str | None, bytes]], field: str) -> tuple[str, bytes]:
+    """A FIXatdl upload: a plain name, XML content, and no DOCTYPE (refused, never resolved)."""
+    if field not in fields or not fields[field][1]:
+        raise ValueError(f"{field}: a FIXatdl file is required")
+    name = _safe_name(fields[field][0])
+    data = fields[field][1]
+    head = data.lstrip(b"\xef\xbb\xbf \t\r\n")[:1]
+    if head != b"<":
+        raise ValueError(f"{field}: {name!r} is not XML (it does not start with '<')")
+    if b"<!DOCTYPE" in data[:65536].upper():
+        raise ValueError(f"{field}: {name!r} has a DOCTYPE; FIXatdl files do not, so it is refused")
+    return name, data
+
+
+def _fixatdl(root: Path, token: str, headers: Mapping[str, str], body: bytes) -> Response:
+    """Health-check one FIXatdl, or compare two, with no PDF (D61)."""
+    try:
+        fields = _multipart(headers, body)
+        mode = fields.get("mode", (None, b"doctor"))[1].decode("utf-8", "replace")
+        if mode == "doctor":
+            uploads = {"file": _xml_upload(fields, "file")}
+        elif mode == "diff":
+            uploads = {"old": _xml_upload(fields, "old"), "new": _xml_upload(fields, "new")}
+        else:
+            raise ValueError(f"mode: expected 'doctor' or 'diff', got {mode!r}")
+    except ValueError as exc:
+        return _text(400, str(exc))
+    first = next(iter(uploads.values()))[0] if mode == "doctor" else uploads["new"][0]
+    folder = _new_folder(root, slugify(Path(first).stem) or "document")
+    try:
+        with no_network():
+            summary = _run_fixatdl(folder, mode, uploads)
+    except Exception as exc:  # shown without a traceback; the server keeps serving
+        shutil.rmtree(folder, ignore_errors=True)
+        page = _shell(
+            "The FIXatdl run failed",
+            f"<p><code>{escape(type(exc).__name__)}: {escape(str(exc))}</code></p>"
+            f'<p><a href="/?t={quote(token)}">Back</a></p>',
+        )
+        return _html(500, page)
+    page_name = "doctor.html" if mode == "doctor" else "diff.html"
+    shown = first if mode == "doctor" else f"{uploads['old'][0]} to {uploads['new'][0]}"
+    meta = {"name": shown, "kind": mode, "summary": summary, "verdict": "ok", "page": page_name}
+    (folder / "meta.json").write_text(
+        json.dumps(meta, indent=2) + "\n", encoding="utf-8", newline="\n"
+    )
+    return (
+        303,
+        {"Location": f"/out/{folder.name}/{page_name}?t={quote(token)}", "Content-Length": "0"},
+        b"",
+    )
+
+
+def _run_fixatdl(folder: Path, mode: str, uploads: dict[str, tuple[str, bytes]]) -> str:
+    (folder / "style.css").write_text(STYLE_CSS, encoding="utf-8", newline="\n")
+    if mode == "doctor":
+        name, data = uploads["file"]
+        (folder / "file.xml").write_bytes(data)
+        report = doctor_bytes(data, name)
+        (folder / "doctor.json").write_text(doctor_json([report]), encoding="utf-8", newline="\n")
+        (folder / "doctor.html").write_text(doctor_html([report]), encoding="utf-8", newline="\n")
+        return f"{report.errors} errors, {report.warnings} warnings"
+    specs = {}
+    for key in ("old", "new"):
+        name, data = uploads[key]
+        (folder / f"{key}.xml").write_bytes(data)
+        try:
+            specs[key] = read_fixatdl(data).spec
+        except FixatdlError as exc:
+            raise FixatdlError(f"{name}: {exc}") from exc
+    report = diff_specs(specs["old"], specs["new"])
+    (folder / "diff.json").write_text(report.to_json() + "\n", encoding="utf-8", newline="\n")
+    (folder / "diff.html").write_text(
+        render_diff(report, uploads["old"][0], uploads["new"][0]), encoding="utf-8", newline="\n"
+    )
+    breaking = len(report.by_severity("breaking"))
+    return f"{breaking} breaking, {len(report.changes) - breaking} other"
 
 
 def _reconvert(root: Path, token: str, body: bytes) -> Response:
@@ -376,6 +478,8 @@ def handle(
             return status, hdrs, out
         if method == "POST" and path == "/convert":
             return _convert(folder, token, headers, body)
+        if method == "POST" and path == "/fixatdl":
+            return _fixatdl(folder, token, headers, body)
         if method == "POST" and path == "/reconvert":
             return _reconvert(folder, token, body)
     except (ValueError, OSError) as exc:
