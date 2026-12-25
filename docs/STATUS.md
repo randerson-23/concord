@@ -6,11 +6,11 @@
 
 ## Last run
 
-**2026-12-24 (daily firing) — health-check broker FIXatdl files (backlog 47, D60).** Worker added `concord doctor`: point it
-at a folder of FIXatdl files and it lists what is wrong in each, offline, with no PDF: files that do not parse or carry an
-unsafe DOCTYPE, duplicate enum values, a minimum above a maximum, a default outside its range or list, a required parameter
-nobody can set, rules that name a control that does not exist, and wrong FIX types or names. Run on the 28 public sample
-files, it flagged the deliberate bad one and found the same real type errors already known. No new dependency.
+**2026-12-25 (daily firing) — FIXatdl files with no PDF, in the app (backlog 48, D61).** Worker added a second form to
+`concord app`: health-check one FIXatdl, or compare two versions (what changed, breaking first, as a page). `concord
+diff OLD NEW --out DIR` now writes the same page and a JSON file. Uploads must be XML without a DOCTYPE (an XXE file is
+refused), run offline, and the front page lists each run with a one-line summary such as "2 breaking, 4 other". Also fixed
+the front-page link for a check run. No new dependency.
 
 ## Needs owner
 

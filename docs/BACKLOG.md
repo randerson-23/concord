@@ -656,7 +656,7 @@ Every item must leave `uv run ruff check .`, `uv run ruff format --check .` and
     - The lint guard is in place. No new dependency (ruff is already a dev dependency).
     Done (D54): see DECISIONS. CI is green on `ubuntu-latest` 3.11 and `windows-latest` 3.14. Follow-up:
     none known; the owner should try the PowerShell block in `docs/quickstart-roe.md` on their machine.
-48. `todo` **`concord app`: FIXatdl files with no PDF. Health-check one, or compare two versions.**
+48. `done 2026-12-25` **`concord app`: FIXatdl files with no PDF. Health-check one, or compare two versions.**
     (Added 2026-12-25.) Items 46 and 47 gave the desk two FIXatdl jobs, and one of them (`doctor`) is
     command-line only. The third common desk job is "the broker sent v2 of their FIXatdl: what changed,
     and does anything break our tickets?" `concord diff` already does this on two FIXatdl files (`cli._load`
@@ -694,6 +694,7 @@ Every item must leave `uv run ruff check .`, `uv run ruff format --check .` and
     - `concord diff --out` writes both files, and two runs give the same bytes.
     - Index entries show the summaries.
     - No new dependency. Green on both CI legs.
+    Done (D61).
 47. `done 2026-12-24` **`concord doctor`: health-check a folder of broker FIXatdl files, offline, with no PDF needed.**
     (Added 2026-12-24.) Item 46 checks a FIXatdl against its PDF. The PM searched on 2026-12-24 and found
     no public broker FIXatdl/PDF pair; brokers hand their files to clients directly. A desk, though,

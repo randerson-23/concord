@@ -68,6 +68,12 @@ a required parameter nobody can set, a rule that names a control that does not e
 type or name (needs the dictionary; see `concord dict fetch`). Exit code 0 means no errors, 1 means errors, 2 means a path
 could not be read. `doctor.html` in the output folder has one table per file.
 
+### FIXatdl files with no PDF, in the page
+
+`uv run concord app` also has a second form, **FIXatdl files (no PDF)**: **Health-check a FIXatdl** (one `.xml` file, the same
+checks as `concord doctor`) or **Compare two versions** (an old and a new `.xml`, each change marked breaking, additive or
+cosmetic). The same comparison on the command line, with a page: `uv run concord diff old.xml new.xml --out diff`.
+
 Optional:
 
 - `--source-id acme-fix` names the document in citations (default: the file name).
