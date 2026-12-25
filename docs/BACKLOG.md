@@ -656,6 +656,44 @@ Every item must leave `uv run ruff check .`, `uv run ruff format --check .` and
     - The lint guard is in place. No new dependency (ruff is already a dev dependency).
     Done (D54): see DECISIONS. CI is green on `ubuntu-latest` 3.11 and `windows-latest` 3.14. Follow-up:
     none known; the owner should try the PowerShell block in `docs/quickstart-roe.md` on their machine.
+48. `todo` **`concord app`: FIXatdl files with no PDF. Health-check one, or compare two versions.**
+    (Added 2026-12-25.) Items 46 and 47 gave the desk two FIXatdl jobs, and one of them (`doctor`) is
+    command-line only. The third common desk job is "the broker sent v2 of their FIXatdl: what changed,
+    and does anything break our tickets?" `concord diff` already does this on two FIXatdl files (`cli._load`
+    reads FIXatdl; `diff_specs` labels each change breaking or not). It prints text or JSON, and has no
+    page and no app entry. The owner reaches Concord through `concord app` (D56), so these belong there.
+    Do this:
+    - Add a page writer, `concord.diff_html.render_diff(report, old_name, new_name) -> str`:
+      - shared `style.css`, no JS;
+      - a summary count by severity at the top, breaking first;
+      - one row per change: location, kind, old value, new value.
+      `--provenance` rows are not needed here, because FIXatdl has no citations.
+    - `concord diff OLD NEW --out DIR` also writes `diff.json` and `diff.html`. The text output is
+      unchanged.
+    - In `concord app`, add a second form below the PDF form, headed **FIXatdl files (no PDF)**, with
+      two choices:
+      - **Health-check a FIXatdl**: one `.xml` file. Run `doctor_file`; the result page is
+        `doctor.html`.
+      - **Compare two versions**: two `.xml` files, old and new. The result page is `diff.html`.
+    - Uploads follow the D56 rules:
+      - size cap and token-in-URL for POST;
+      - the raw name is checked;
+      - the content must start with `<?xml` or `<` after an optional BOM and whitespace (otherwise
+        400);
+      - parse with the hardened reader inside `no_network()`;
+      - store under `root/<slug>-<n>/` with `meta.json` (`kind`: `doctor` or `diff`).
+    - A parse failure is a doctor finding (D60) or, for diff, a 500 page naming the file and the
+      reader's location, and the server keeps serving.
+    - The app index lists these runs with their kind and a one-line summary: "3 errors, 5 warnings" or
+      "2 breaking, 4 other".
+    Acceptance (tests via `handle`, with no sockets):
+    - Doctor on a faulty synthetic FIXatdl gives a page listing its planted finding.
+    - Diff of the synthetic FIXatdl against a copy changed in code (one enum value removed, one
+      optional parameter added) gives one breaking and one non-breaking row.
+    - A non-XML upload gives 400. An XXE attempt is refused with no fetch.
+    - `concord diff --out` writes both files, and two runs give the same bytes.
+    - Index entries show the summaries.
+    - No new dependency. Green on both CI legs.
 47. `done 2026-12-24` **`concord doctor`: health-check a folder of broker FIXatdl files, offline, with no PDF needed.**
     (Added 2026-12-24.) Item 46 checks a FIXatdl against its PDF. The PM searched on 2026-12-24 and found
     no public broker FIXatdl/PDF pair; brokers hand their files to clients directly. A desk, though,
