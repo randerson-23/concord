@@ -6,11 +6,11 @@
 
 ## Last run
 
-**2026-12-25 (daily firing) — FIXatdl files with no PDF, in the app (backlog 48, D61).** Worker added a second form to
-`concord app`: health-check one FIXatdl, or compare two versions (what changed, breaking first, as a page). `concord
-diff OLD NEW --out DIR` now writes the same page and a JSON file. Uploads must be XML without a DOCTYPE (an XXE file is
-refused), run offline, and the front page lists each run with a one-line summary such as "2 breaking, 4 other". Also fixed
-the front-page link for a check run. No new dependency.
+**2026-12-26 (daily firing) — fix: the offline guard under two uploads at once (backlog 49, D62).** The product manager's code
+read found that two conversions started together in `concord app` (a double click, two tabs) could switch the offline guard
+off for one of them. Worker made the guard count its users so it stays on until the last one finishes, made the app convert
+one file at a time (a second waits, it is not refused), and added a "Back to all conversions" link to the pages the app
+serves. Tested with two threads forced into the bad order and two real simultaneous uploads. No new dependency.
 
 ## Needs owner
 

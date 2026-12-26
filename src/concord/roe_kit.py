@@ -11,9 +11,11 @@ from __future__ import annotations
 
 import contextlib
 import socket
+import threading
 from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 from concord.diagnose import Diagnosis, diagnose
 from concord.fixdict import FixDictionary, dictionary_path, load_dictionary
@@ -37,23 +39,52 @@ def _blocked(*_args: object, **_kwargs: object) -> None:
     )
 
 
+# The guard patches process-wide functions, so it is shared: the first entry saves the real ones and
+# installs the block, the last exit puts them back, and entries that overlap in time (threads) or
+# nest (one thread) only change the count (D62).
+_GUARD = threading.Lock()
+_depth = 0
+_real_methods: dict[str, Any] = {}
+_real_functions: dict[str, Any] = {}
+
+
+def _install() -> None:
+    for n in ("connect", "connect_ex"):
+        _real_methods[n] = getattr(socket.socket, n)
+        setattr(socket.socket, n, _blocked)
+    for n in ("create_connection", "getaddrinfo"):
+        _real_functions[n] = getattr(socket, n)
+        setattr(socket, n, _blocked)
+
+
+def _restore() -> None:
+    for n, fn in _real_methods.items():
+        setattr(socket.socket, n, fn)
+    for n, fn in _real_functions.items():
+        setattr(socket, n, fn)
+    _real_methods.clear()
+    _real_functions.clear()
+
+
 @contextlib.contextmanager
 def no_network() -> Iterator[None]:
-    """Make every connect, connection and name lookup raise for the duration of the block."""
-    names = ("connect", "connect_ex")
-    saved_methods = {n: getattr(socket.socket, n) for n in names}
-    saved = {n: getattr(socket, n) for n in ("create_connection", "getaddrinfo")}
+    """Make every connect, connection and name lookup raise for the duration of the block.
+
+    Safe to nest and to use from several threads at once: the block stays on until the last
+    user leaves it, and the real functions are restored exactly once.
+    """
+    global _depth
+    with _GUARD:
+        if _depth == 0:
+            _install()
+        _depth += 1
     try:
-        for n in names:
-            setattr(socket.socket, n, _blocked)
-        for n in saved:
-            setattr(socket, n, _blocked)
         yield
     finally:
-        for n, fn in saved_methods.items():
-            setattr(socket.socket, n, fn)
-        for n, fn in saved.items():
-            setattr(socket, n, fn)
+        with _GUARD:
+            _depth -= 1
+            if _depth == 0:
+                _restore()
 
 
 def _pages(path: Path) -> list[Page]:
