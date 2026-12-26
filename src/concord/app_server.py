@@ -16,6 +16,7 @@ import mimetypes
 import re
 import secrets
 import shutil
+import threading
 from collections.abc import Mapping
 from email.parser import BytesParser
 from email.policy import default as email_policy
@@ -56,6 +57,7 @@ VERDICTS = {
 COOKIE = "concord_token"
 _DIR = re.compile(r"^[a-z0-9][a-z0-9-]*-[0-9]+$")
 Response = tuple[int, dict[str, str], bytes]
+_WORK = threading.Lock()
 
 
 def _text(status: int, message: str) -> Response:
@@ -407,6 +409,10 @@ def _result(root: Path, token: str, folder: str) -> Response:
     return _html(200, _shell("Result", "".join(body)))
 
 
+_BODY = re.compile(rb"<body[^>]*>", re.IGNORECASE)
+_BACK = b'<p><a href="/">Back to all conversions</a></p>'
+
+
 def _serve_file(root: Path, rel: str) -> Response:
     parts = rel.split("/", 1)
     if not _DIR.match(parts[0]):
@@ -420,7 +426,11 @@ def _serve_file(root: Path, rel: str) -> Response:
     ctype = mimetypes.guess_type(target.name)[0] or "application/octet-stream"
     if ctype.startswith("text/") or ctype.endswith(("javascript", "json", "xml")):
         ctype += "; charset=utf-8"
-    return 200, {"Content-Type": ctype}, target.read_bytes()
+    data = target.read_bytes()
+    if ctype.startswith("text/html"):
+        # a link home, added as the page is served; the file on disk is the same one the CLI writes
+        data = _BODY.sub(lambda m: m.group(0) + _BACK, data, count=1)
+    return 200, {"Content-Type": ctype}, data
 
 
 def _cookie_token(headers: Mapping[str, str]) -> str:
@@ -476,12 +486,13 @@ def handle(
                     "Set-Cookie": f"{COOKIE}={token}; HttpOnly; SameSite=Strict; Path=/",
                 }
             return status, hdrs, out
-        if method == "POST" and path == "/convert":
-            return _convert(folder, token, headers, body)
-        if method == "POST" and path == "/fixatdl":
-            return _fixatdl(folder, token, headers, body)
-        if method == "POST" and path == "/reconvert":
-            return _reconvert(folder, token, body)
+        if method == "POST" and path in ("/convert", "/fixatdl", "/reconvert"):
+            with _WORK:  # one conversion at a time; a second request waits for the first (D62)
+                if path == "/convert":
+                    return _convert(folder, token, headers, body)
+                if path == "/fixatdl":
+                    return _fixatdl(folder, token, headers, body)
+                return _reconvert(folder, token, body)
     except (ValueError, OSError) as exc:
         return _text(500, f"error: {exc}")
     return _text(404, "not found")

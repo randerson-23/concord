@@ -656,6 +656,36 @@ Every item must leave `uv run ruff check .`, `uv run ruff format --check .` and
     - The lint guard is in place. No new dependency (ruff is already a dev dependency).
     Done (D54): see DECISIONS. CI is green on `ubuntu-latest` 3.11 and `windows-latest` 3.14. Follow-up:
     none known; the owner should try the PowerShell block in `docs/quickstart-roe.md` on their machine.
+49. `done 2026-12-26` **Fix: `no_network()` is not thread-safe, and `concord app` runs one thread per request.**
+    (Added 2026-12-26, PM code read.) `roe_kit.no_network()` saves the current socket functions on
+    entry and puts them back on exit. `app_server.make_server` returns a `ThreadingHTTPServer`, and
+    each conversion (`app_server.py:192` and `:310`) runs inside `no_network()` on its own thread,
+    with no lock. Two overlapping conversions are enough to trigger it (a double-click on Convert, or
+    two tabs):
+    - A enters and saves the real functions.
+    - B enters and saves A's `_blocked` as "the original".
+    - A exits and restores the real functions, **so B now converts with no network block** (the D43
+      promise is silently broken).
+    - B exits and restores `_blocked`, so the network is blocked for the rest of the process.
+    Do this:
+    - Make `no_network()` safe across threads and nesting:
+      - a module-level `threading.Lock` and an entry count;
+      - the first entry saves the real functions and installs the block;
+      - the last exit restores them;
+      - nested or overlapping entries only change the count.
+    - In `app_server`, run conversions one at a time behind a lock. A request that arrives while one is
+      running waits for it (simplest, and the browser shows it loading). Do not reject it.
+    - While there: add a "Back to all conversions" link on the app's result pages (the D56 follow-up).
+    Acceptance:
+    - Two threads enter `no_network()` with overlapping lifetimes (use `threading.Barrier` or Events to
+      force the A-enter, B-enter, A-exit, B-exit order):
+      - `socket.create_connection` raises `NetworkBlockedError` inside B after A has exited;
+      - after both exit, every patched function `is` the original.
+    - Nested use in one thread restores the originals once, at the outer exit.
+    - Two concurrent POSTs to the real server (as in `test_the_real_server_accepts_one_upload`) both
+      succeed, into `-1` and `-2`. Afterwards `socket.socket.connect is` the original.
+    - No new dependency. Green on both CI legs.
+    Done (D62).
 48. `done 2026-12-25` **`concord app`: FIXatdl files with no PDF. Health-check one, or compare two versions.**
     (Added 2026-12-25.) Items 46 and 47 gave the desk two FIXatdl jobs, and one of them (`doctor`) is
     command-line only. The third common desk job is "the broker sent v2 of their FIXatdl: what changed,

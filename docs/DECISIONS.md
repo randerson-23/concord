@@ -892,3 +892,18 @@ reader's message in diff mode (the half-made folder is removed and the server ke
 `root/<slug>-<n>/` with the uploads, the outputs and a `meta.json` (`kind` `doctor` or `diff`, a `summary` such as
 "3 errors, 5 warnings" or "2 breaking, 4 other", and the `page` the index links to; the check kind now records its page
 too, so its index link no longer pointed at a site that does not exist). No new dependency.
+
+## D62 · 2026-12-26 · The no-network guard is shared and thread-safe; the app converts one file at a time
+
+PM code read (item 49): `roe_kit.no_network()` saved the real socket functions on entry and restored them on exit, and
+`concord app` runs each request on its own thread. Two overlapping conversions could save the other's `_blocked` as "the
+original": the first to leave then lifted the block under the second (the D43 promise broken), and the second put the
+block back for good. **Fix:** a module-level lock and an entry count. The first entry saves the real functions and
+installs the block, the last exit restores them, and entries that overlap in time or nest only change the count.
+**App:** the three POST routes (`/convert`, `/fixatdl`, `/reconvert`) run behind one lock, so a second request waits for
+the first (the browser shows it loading) and is never refused. **Also:** pages served from `/out/...` that are HTML get a
+"Back to all conversions" link added as they are served (the files on disk, which the command line also writes, are
+unchanged). **Tests:** two threads forced into the order A-enter, B-enter, A-exit, B-exit (the block still holds in B and
+every patched function is the original afterwards); nested use restores once; two overlapping POSTs to the real server
+both succeed into `same-1` and `same-2` (the test clients connect before posting, because the guard is process-wide);
+the link home is in the served page and not in the file. No new dependency.
