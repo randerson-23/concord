@@ -656,6 +656,54 @@ Every item must leave `uv run ruff check .`, `uv run ruff format --check .` and
     - The lint guard is in place. No new dependency (ruff is already a dev dependency).
     Done (D54): see DECISIONS. CI is green on `ubuntu-latest` 3.11 and `windows-latest` 3.14. Follow-up:
     none known; the owner should try the PowerShell block in `docs/quickstart-roe.md` on their machine.
+50. `todo` **Table spec: read a one-strategy document (one page or PDF per algo), offline.**
+    (Added 2026-12-27.) The PM ran the offline path (`tables --to spec`, which the app's algo mode calls)
+    over every reachable public algo source in the corpus. **Only 1 of 4 converts:**
+    - `saxo-algo-order-fix-tags`: 20 strategies, 124 parameters.
+    - `deltix-ember-algos`: 0. The diagnosis wrongly says "looks like rules of engagement".
+    - `wex-dynamic-algorithms`: 0. Prose, correctly diagnosed.
+    - `cqg-algo-engine-support`: 0. An 8 KB index page with no tables.
+    Deltix shows a common broker layout that we miss: **one document per strategy**.
+    - The page title is the strategy ("VWAP Algorithm").
+    - A "standard order parameters" table pins the identifier as a fixed value in a row's comment:
+      `76 | BrokerID | String | Y | N | "VWAP" (Deployment key of algo strategy)`.
+    - A second table lists the strategy's own custom tags (6002-7002, with type, Req'd and
+      Modifiable).
+    `_identifier()` (`tables_spec.py:93`) only accepts an identifier table with codes (tag 847, or a
+    `*Strategy*` custom tag with values), so this layout gives nothing. Many brokers publish one PDF per
+    algo, so the owner's own specs likely look like this too.
+    Do this:
+    - In `build_algo_spec`, when `_identifier()` finds nothing, try `_single_strategy(facts)`:
+      - **Identifier row:** a row with tag 847, or a standard tag whose description names the
+        algo/strategy ("strategy", "algo", "deployment key"). Its description must hold exactly one
+        quoted literal (`"VWAP"` or `'VWAP'`). If there are zero or several literals, do not guess.
+        - Set `strategy_identifier_tag` to that row's tag.
+        - The strategy's `wire_value` and `name` are the literal.
+        - Its citation is that row's own quote.
+      - **Parameters:** every custom-tag row (tag 5000 or above) in the document, built with the
+        existing `_parameter` (types from the table, else the dictionary, item 41). Standard-tag rows
+        are not strategy parameters: list them in one review item, so nothing is dropped silently.
+      - **No identifier literal but custom tags present:** still build one strategy, named from the
+        document title (`<title>`/first `h1`, or the PDF's first line of large text if `pdf.py` exposes
+        it; otherwise the source id).
+        - Set `wire_value=None` and add a review item "no wire value stated" (D41 / 26c: no invented
+          wire values).
+        - Cite the title.
+    - The diagnosis (item 44) then says `ok` for these. Check that `looks_like_roe` still fires for the
+      NYSE algo-routing PDF (it has no custom-tag strategy table). If both rules could fire, the
+      one-strategy rule wins only when it found an identifier literal.
+    Acceptance:
+    - A synthetic one-strategy fixture (HTML is fine, built the way the existing table fixtures are)
+      in the Deltix layout gives 1 strategy, identifier tag 76, `wire_value` "VWAP", its custom params
+      with types and required flags, and a review item listing the standard rows.
+    - The same fixture with the literal removed gives `wire_value` None plus the review item.
+    - A row with two literals does not set the identifier.
+    - Every existing table-spec test, and the Saxo demo output, is byte-identical (the new path runs
+      only when `_identifier()` finds nothing).
+    - Local check (not a test): `deltix-ember-algos` gives 1 strategy (VWAP, tag 76, 11 custom
+      params), and the NYSE algo-routing PDF still says `looks_like_roe`. Record both in the DECISIONS
+      entry.
+    - No new dependency. Green on both CI legs.
 49. `done 2026-12-26` **Fix: `no_network()` is not thread-safe, and `concord app` runs one thread per request.**
     (Added 2026-12-26, PM code read.) `roe_kit.no_network()` saves the current socket functions on
     entry and puts them back on exit. `app_server.make_server` returns a `ThreadingHTTPServer`, and
