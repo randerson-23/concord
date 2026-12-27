@@ -67,8 +67,14 @@ def spec_from_document(
         notes.append(f"note: types left as String where a table omits them: {exc}")
         wanted = None
     typed: list[str] = []
+    first = pages[0] if pages else None
+    title = None
+    if first is not None:
+        title = first.locator or next(
+            (x.strip() for x in first.text.splitlines() if x.strip()), None
+        )
     algo, items = build_algo_spec(
-        report.facts, source_id, kind=kind, dictionary=wanted, typed=typed
+        report.facts, source_id, kind=kind, dictionary=wanted, typed=typed, title=title
     )
     if typed and wanted is not None:
         notes.append(

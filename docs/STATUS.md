@@ -6,11 +6,11 @@
 
 ## Last run
 
-**2026-12-26 (daily firing) — fix: the offline guard under two uploads at once (backlog 49, D62).** The product manager's code
-read found that two conversions started together in `concord app` (a double click, two tabs) could switch the offline guard
-off for one of them. Worker made the guard count its users so it stays on until the last one finishes, made the app convert
-one file at a time (a second waits, it is not refused), and added a "Back to all conversions" link to the pages the app
-serves. Tested with two threads forced into the bad order and two real simultaneous uploads. No new dependency.
+**2026-12-27 (daily firing) — one strategy per document (backlog 50, D63).** Worker taught the offline table converter the
+layout many brokers use: one page or PDF per algo, where the strategy is named in a quoted value in a "deployment key" or
+"strategy" row and its own settings are the custom tags. On the public Deltix Ember page it now gives 1 strategy (VWAP, tag
+76, 11 parameters) instead of nothing; a long field list still reads as rules of engagement, and the Saxo demo is
+unchanged. If a document names no value, the strategy is built without a wire value and says so. No new dependency.
 
 ## Needs owner
 

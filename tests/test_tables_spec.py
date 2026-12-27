@@ -345,3 +345,97 @@ def test_a_standard_tag_with_no_stated_type_takes_the_dictionary_type(tmp_path: 
     assert {x.name: x.type for x in plain.strategy("VWAP").parameters}[
         "OrdType"
     ] is ParamType.STRING
+
+
+# --- one-strategy documents (D63)
+
+HEAD = (
+    "<tr><th>Tag</th><th>Name</th><th>Type</th><th>Req'd</th><th>Modifiable</th>"
+    "<th>Comment</th></tr>"
+)
+
+
+def one_strategy_page(identifier: str) -> str:
+    return f"""<html><head><title>VWAP Algorithm</title></head><body>
+<h1>VWAP Algorithm</h1>
+<h2>Standard order parameters</h2>
+<table>{HEAD}
+<tr><td>76</td><td>BrokerID</td><td>String</td><td>Y</td><td>N</td><td>{identifier}</td></tr>
+<tr><td>38</td><td>OrderQty</td><td>Qty</td><td>Y</td><td>Y</td><td>Order quantity</td></tr>
+</table>
+<h2>Algorithm parameters</h2>
+<table>{HEAD}
+<tr><td>6002</td><td>StartTime</td><td>UTCTimestamp</td><td>N</td><td>Y</td><td>Start</td></tr>
+<tr><td>6003</td><td>MaxPct</td><td>Percentage</td><td>Y</td><td>N</td><td>Maximum</td></tr>
+</table></body></html>"""
+
+
+def _build(tmp_path: Path, html: str, title: str | None = None):
+    p = tmp_path / "one.html"
+    p.write_text(html, encoding="utf-8")
+    pages = read_html(p)
+    facts = extract_fields(pages, ID).facts
+    return build_algo_spec(facts, ID, kind="html", title=title), pages
+
+
+def test_a_one_strategy_document_pins_its_identifier_to_a_quoted_literal(tmp_path: Path) -> None:
+    (spec, review), pages = _build(
+        tmp_path, one_strategy_page('"VWAP" (Deployment key of algo strategy)')
+    )
+    assert spec.strategy_identifier_tag == 76
+    (s,) = spec.strategies
+    assert (s.name, s.wire_value) == ("VWAP", "VWAP")
+    assert [(p.name, p.fix_tag, p.type.value, p.required) for p in s.parameters] == [
+        ("StartTime", 6002, "UTCTimestamp", False),
+        ("MaxPct", 6003, "Percentage", True),
+    ]
+    assert s.citations[0].quote.startswith("76 BrokerID")  # the identifier row's own quote
+    assert [(r.reason, r.location) for r in review] == [
+        ("standard_rows_not_parameters", "AlgoSpec")
+    ]
+    assert "38 OrderQty" in review[0].detail and "76" not in review[0].detail.split(": ", 1)[1]
+    assert verify_spec(spec, {ID: pages}).ok
+
+
+def test_without_a_literal_the_wire_value_is_absent_and_said_so(tmp_path: Path) -> None:
+    (spec, review), _ = _build(
+        tmp_path, one_strategy_page("Deployment key of algo strategy"), title="VWAP Algorithm"
+    )
+    (s,) = spec.strategies
+    assert s.wire_value is None and s.name == "VWAP_Algorithm" and len(s.parameters) == 2
+    reasons = sorted(r.reason for r in review)
+    assert reasons == ["missing_wire_value", "standard_rows_not_parameters"]
+
+
+def test_two_literals_in_a_row_do_not_set_the_identifier(tmp_path: Path) -> None:
+    (spec, _), _ = _build(
+        tmp_path, one_strategy_page("\"VWAP\" or \"TWAP\" (Deployment key of algo strategy)"),
+        title="VWAP Algorithm",
+    )  # fmt: skip
+    (s,) = spec.strategies
+    assert s.wire_value is None and spec.strategy_identifier_tag == 847  # the default: not set
+
+
+def test_a_long_field_list_with_no_literal_stays_a_rules_of_engagement_file(tmp_path: Path) -> None:
+    rows = "".join(
+        f"<tr><td>{20000 + n}</td><td>F{n}</td><td>String</td><td>N</td><td>N</td><td>x</td></tr>"
+        for n in range(25)
+    )
+    html = f"<html><body><h1>Gateway</h1><table>{HEAD}{rows}</table></body></html>"
+    (spec, review), _ = _build(tmp_path, html, title="Gateway")
+    assert spec.strategies == [] and [r.reason for r in review] == ["no_identifier"]
+
+
+def test_a_row_that_only_mentions_an_algo_does_not_outvote_the_strategy_row(tmp_path: Path) -> None:
+    html = one_strategy_page('"VWAP" (Deployment key of algo strategy)').replace(
+        "</table>\n<h2>Algorithm",
+        "<tr><td>40</td><td>OrdType</td><td>Char</td><td>Y</td><td>N</td>"
+        '<td>"X" (Denotes custom algo order)</td></tr></table>\n<h2>Algorithm',
+        1,
+    )
+    (spec, _), _ = _build(tmp_path, html)
+    assert [(s.name, s.wire_value) for s in spec.strategies] == [("VWAP", "VWAP")]
+    # with no strategy-worded row, one "algo" row is the identifier; two would be a guess
+    only_algo = html.replace("Deployment key of algo strategy", "Denotes the algo")
+    (spec, _), _ = _build(tmp_path, only_algo)
+    assert spec.strategies[0].wire_value is None  # "VWAP" and "X" both name the algo: no guess
