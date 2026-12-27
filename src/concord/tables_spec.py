@@ -14,10 +14,12 @@ import re
 from collections.abc import Sequence
 from dataclasses import replace
 
+from concord.diagnose import ROE_MIN_FIELDS
 from concord.extract import ReviewItem
 from concord.fixdict import FixDictionary
 from concord.ir import (
     AlgoSpec,
+    Citation,
     EnumValue,
     Parameter,
     ParamType,
@@ -101,6 +103,99 @@ def _identifier(facts: Sequence[FieldFact]) -> FieldFact | None:
     return None
 
 
+_LITERAL = re.compile(r"\"([^\"]+)\"|'([^']+)'|\u201c([^\u201d]+)\u201d|\u2018([^\u2019]+)\u2019")
+_IDENTIFIER_WORDS = (("strategy", "deployment key"), ("algo",))  # strongest wording first
+
+
+def _literals(text: str | None) -> list[str]:
+    return [next(g for g in m.groups() if g) for m in _LITERAL.finditer(text or "")]
+
+
+def _single_identifier(facts: Sequence[FieldFact]) -> tuple[FieldFact, str] | None:
+    """The row that pins this document's one strategy to a quoted literal (D63).
+
+    Candidates are tag 847 or a standard tag whose description names the strategy or deployment
+    key; only when none does, one that merely says "algo". A row with zero or several literals is
+    not a candidate, and two candidates in a tier is a guess, so none is returned.
+    """
+    for tier, words in enumerate(_IDENTIFIER_WORDS):
+        found = []
+        for f in facts:
+            desc = (f.description or "").lower()
+            named = (tier == 0 and f.tag == 847) or (f.tag < 5000 and any(w in desc for w in words))
+            lits = _literals(f.description) if named else []
+            if len(lits) == 1:
+                found.append((f, lits[0]))
+        if len(found) == 1:
+            return found[0]
+        if found:
+            return None
+    return None
+
+
+def _single_strategy(
+    facts: Sequence[FieldFact],
+    spec: AlgoSpec,
+    source_id: str,
+    title: str | None,
+    review: list[ReviewItem],
+    dictionary: FixDictionary | None,
+    typed: list[str] | None,
+) -> bool:
+    """One document, one strategy: fill ``spec``. False when the layout is not this one."""
+    pinned = _single_identifier(facts)
+    custom = [f for f in facts if f.tag >= 5000 and (pinned is None or f.tag != pinned[0].tag)]
+    if pinned is None and (not custom or len(facts) >= ROE_MIN_FIELDS):
+        return (
+            False  # nothing to build, or a long list of fields that is a rules-of-engagement file
+        )
+    taken: set[str] = set()
+    seen: set[int] = set()
+    params = []
+    for f in custom:
+        if f.tag not in seen:
+            seen.add(f.tag)
+            params.append(_parameter(f, taken, dictionary, typed))
+    standard = [
+        f"{f.tag} {f.name}" for f in facts if f.tag < 5000 and f is not (pinned or (None,))[0]
+    ]
+    if pinned is not None:
+        ident, wire = pinned
+        spec.strategy_identifier_tag = ident.tag
+        spec.strategies.append(
+            Strategy(
+                name=sanitize_name(wire, "S"),
+                wire_value=wire,
+                label=wire,
+                citations=[ident.citation],
+                parameters=params,
+            )
+        )
+    else:
+        label = title or source_id
+        spec.strategies.append(
+            Strategy(
+                name=sanitize_name(label, "S"),
+                wire_value=None,
+                label=label,
+                citations=[Citation(source_id=source_id, page=1, quote=title)] if title else [],
+                parameters=params,
+            )
+        )
+        detail = (
+            "no wire value stated: the document names no quoted strategy value; none was invented"
+        )
+        review.append(
+            ReviewItem(
+                None, f"Strategy[@name='{spec.strategies[0].name}']", "missing_wire_value", detail
+            )
+        )
+    if standard:
+        detail = "standard tags are listed here, not as strategy parameters: " + "; ".join(standard)
+        review.append(ReviewItem(None, "AlgoSpec", "standard_rows_not_parameters", detail))
+    return True
+
+
 def _parameter(
     f: FieldFact,
     taken: set[str],
@@ -161,11 +256,13 @@ def build_algo_spec(
     provider: str | None = None,
     dictionary: FixDictionary | None = None,
     typed: list[str] | None = None,
+    title: str | None = None,
 ) -> tuple[AlgoSpec, list[ReviewItem]]:
     """An ``AlgoSpec`` and review items from the facts of a tabular algo document.
 
     With a FIX ``dictionary``, a standard tag whose table states no type takes the dictionary's
-    (D55); each such choice is appended to ``typed`` as ``"775 BookingType: int"``.
+    (D55); each such choice is appended to ``typed`` as ``"775 BookingType: int"``. ``title`` names
+    the one strategy of a one-strategy document when it states no wire value (D63).
     """
     review: list[ReviewItem] = []
     ident = _identifier(facts)
@@ -174,6 +271,8 @@ def build_algo_spec(
         sources=[SourceDocument(id=source_id, title=source_id, kind=kind)],  # type: ignore[arg-type]
     )
     if ident is None:
+        if _single_strategy(facts, spec, source_id, title, review, dictionary, typed):
+            return spec, review
         detail = "no strategy identifier table (tag 847 or a *Strategy* tag with codes)"
         review.append(ReviewItem(None, "AlgoSpec", "no_identifier", detail))
         return spec, review

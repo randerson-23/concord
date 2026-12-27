@@ -907,3 +907,24 @@ unchanged). **Tests:** two threads forced into the order A-enter, B-enter, A-exi
 every patched function is the original afterwards); nested use restores once; two overlapping POSTs to the real server
 both succeed into `same-1` and `same-2` (the test clients connect before posting, because the guard is process-wide);
 the link home is in the served page and not in the file. No new dependency.
+
+## D63 · 2026-12-27 · A document with one strategy and no identifier table
+
+Many brokers publish one page or PDF per algo, so there is no table of codes (item 50). `build_algo_spec` now tries
+this layout only when `_identifier()` finds nothing, so every existing result, and the Saxo demo output, is
+byte-identical (checked). **Identifier row:** tag 847, or a standard tag (under 5000) whose description names the
+strategy or a deployment key; only when none does, one that merely says "algo". Its description must hold exactly one
+quoted literal (straight or curly double or single quotes). A row with zero or several literals is not a candidate, and
+two candidates in the same tier is a guess, so none is taken (a row such as `40 OrdType: "X" (Denotes custom algo order)`
+therefore cannot outvote `76 BrokerID: "VWAP" (Deployment key of algo strategy)`). With a literal: the spec's
+`strategy_identifier_tag` is that row's tag, the one strategy's name and `wire_value` are the literal, and its citation is
+that row's own quote. **Parameters:** every row with a custom tag (5000 and up) other than the identifier, first row wins
+per tag, built by the usual `_parameter` (stated types, else the dictionary, D55). The standard rows are not parameters;
+one `standard_rows_not_parameters` review item lists them, so nothing is dropped silently. **No literal:** if custom tags
+are present and the document has fewer than 20 field rows, one strategy is still built, named from the page title (the
+first heading, else the first line, else the source id), with `wire_value` absent (D49), a `missing_wire_value` review
+item, and the identifier tag left at its default 847; with 20 or more rows and no literal it stays a rules-of-engagement
+file, so the diagnosis (D57) is unchanged for the NYSE document. The title is passed in by `spec_from_document`. **Local
+check (2026-12-27):** `deltix-ember-algos` (the public Ember VWAP page) gives 1 strategy, VWAP, identifier tag 76, 11 custom
+parameters, diagnosis `ok`, and one review item listing 8 standard rows; `nyse-pillar-to-algo-fix` (102 fields) still
+says `looks_like_roe`. No new dependency.

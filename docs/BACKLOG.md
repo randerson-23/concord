@@ -656,7 +656,7 @@ Every item must leave `uv run ruff check .`, `uv run ruff format --check .` and
     - The lint guard is in place. No new dependency (ruff is already a dev dependency).
     Done (D54): see DECISIONS. CI is green on `ubuntu-latest` 3.11 and `windows-latest` 3.14. Follow-up:
     none known; the owner should try the PowerShell block in `docs/quickstart-roe.md` on their machine.
-50. `todo` **Table spec: read a one-strategy document (one page or PDF per algo), offline.**
+50. `done 2026-12-27` **Table spec: read a one-strategy document (one page or PDF per algo), offline.**
     (Added 2026-12-27.) The PM ran the offline path (`tables --to spec`, which the app's algo mode calls)
     over every reachable public algo source in the corpus. **Only 1 of 4 converts:**
     - `saxo-algo-order-fix-tags`: 20 strategies, 124 parameters.
@@ -704,6 +704,7 @@ Every item must leave `uv run ruff check .`, `uv run ruff format --check .` and
       params), and the NYSE algo-routing PDF still says `looks_like_roe`. Record both in the DECISIONS
       entry.
     - No new dependency. Green on both CI legs.
+    Done (D63).
 49. `done 2026-12-26` **Fix: `no_network()` is not thread-safe, and `concord app` runs one thread per request.**
     (Added 2026-12-26, PM code read.) `roe_kit.no_network()` saves the current socket functions on
     entry and puts them back on exit. `app_server.make_server` returns a `ThreadingHTTPServer`, and
