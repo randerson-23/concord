@@ -250,6 +250,11 @@ sources:
       Algo orders use OrdType X with BrokerID(76) naming the algo; custom tags such as 7002
       EligibleExchanges, per search snippet. TWAP page at https://ember.deltixlab.com/docs/algos/twap/.
       Identifier is not 847: exercises strategy_identifier_tag.
+      PM 2026-12-28: the suite is 12 pages at https://ember.deltixlab.com/docs/algos/<name>/ for
+      <name> in iceberg, mmsim, nor, pvol, rfq, rfqr, sim, simulator, sor, twap, vwap, xor. All carry
+      the same site footer as above. With item 50, iceberg, pvol, sor, twap and vwap convert (tag 76);
+      the others have no strategy tables. `corpus fetch` takes only the url above; fetch the others
+      into a scratch directory for local checks (backlog 51).
   - id: wex-dynamic-algorithms
     title: WEX Dynamic Algorithms (WEX FIX Specification)
     publisher: Wolverine Execution Services (WEX)

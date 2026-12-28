@@ -656,6 +656,62 @@ Every item must leave `uv run ruff check .`, `uv run ruff format --check .` and
     - The lint guard is in place. No new dependency (ruff is already a dev dependency).
     Done (D54): see DECISIONS. CI is green on `ubuntu-latest` 3.11 and `windows-latest` 3.14. Follow-up:
     none known; the owner should try the PowerShell block in `docs/quickstart-roe.md` on their machine.
+51. `todo` **One broker, many files: combine one-strategy documents into one spec (`concord combine`, app multi-upload).**
+    (Added 2026-12-28.) Item 50 reads a one-strategy page. A broker that publishes that way publishes
+    a *suite*, and the desk wants one spec (one FIXatdl) for the broker. The PM ran item 50's path over
+    all 12 public Deltix Ember algo pages (`https://ember.deltixlab.com/docs/algos/<name>/`). 5 convert,
+    each with identifier tag 76:
+    - ICEBERG: 6 params
+    - PVOL: 8 params
+    - SOR: 2 params
+    - TWAP: 12 params
+    - VWAP: 11 params
+    The other 7 (`mmsim`, `nor`, `rfq`, `rfqr`, `sim`, `simulator`, `xor`) have no strategy tables
+    (simulators, RFQ) and correctly give 0. Today each converted page is a separate spec, so there is no
+    way to get one Deltix FIXatdl.
+    Do this:
+    - PM side (done in this commit): `corpus/sources.yaml` entry `deltix-ember-algos` now lists the
+      suite's page URLs.
+    - Add `concord.combine.combine_specs(specs: list[AlgoSpec], *, name: str) -> CombineResult`. It is
+      pure and deterministic:
+      - Output order: strategies sorted by wire value, then name. Input order must not change the
+        bytes.
+      - `sources` is the union of the inputs' `SourceDocument`s, by id. Every citation keeps its own
+        `source_id`, so each fact still points at its own page.
+      - All inputs must share one `strategy_identifier_tag`. If they do not, stop with an error that
+        names each file and its tag.
+      - An empty input spec (0 strategies) is skipped with a note, not an error.
+      - Two inputs giving the same wire value form a conflict. If the strategies are identical apart
+        from citations, merge them and keep both citations. Otherwise keep the first by sorted source
+        id, and add a review item at `Strategy[@name='X']` naming both sources and the differing fields.
+        Never pick silently.
+    - CLI: `concord combine SPEC_OR_FOLDER... --name NAME --out DIR`.
+      - Each input is a `spec.json` or a conversion folder (`<dir>/spec.json`).
+      - Write the combined folder with the same writer as `tables --to spec` (`spec_folder`): spec,
+        FIXatdl, Orchestra, site and review.
+      - Also allow `concord tables A B C --to spec --out DIR`, with `--source-id` a prefix
+        (`<prefix>-<n>`, or the slug of each file name). It converts each file, then combines.
+    - In `concord app`, the algo mode accepts several PDF/HTML files in one upload (`multiple` on the
+      input). With more than one file:
+      - each is stored as `source-<n>.<ext>`;
+      - the combined spec is the result;
+      - the result page lists each file with its strategy count and verdict (item 44), so a file that
+        gave 0 is visible.
+      - The cap applies to the total.
+    Acceptance:
+    - Three synthetic one-strategy fixtures (item 50's builder): A, B, and C, where C has the same
+      wire value as A but a different parameter. Combining gives 2 strategies plus one review item
+      naming both sources and the parameter.
+    - The output is byte-identical for any input order.
+    - Mixed identifier tags give an error naming each file and its tag.
+    - An empty input is skipped with a note.
+    - Every citation in the output resolves to one of the listed `sources`.
+    - App test via `handle`: a three-file upload gives the combined result page with per-file rows.
+      A single-file upload behaves exactly as before.
+    - Local check (not a test): combine the 12 Deltix pages and record the result in the DECISIONS
+      entry. Expected: 5 strategies with identifier tag 76, and 7 inputs skipped as empty. `concord
+      doctor` on the combined FIXatdl gives no errors.
+    - No new dependency. Green on both CI legs.
 50. `done 2026-12-27` **Table spec: read a one-strategy document (one page or PDF per algo), offline.**
     (Added 2026-12-27.) The PM ran the offline path (`tables --to spec`, which the app's algo mode calls)
     over every reachable public algo source in the corpus. **Only 1 of 4 converts:**
