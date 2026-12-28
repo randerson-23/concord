@@ -11,6 +11,7 @@ import json
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from concord.combine import CombineResult, combine_specs
 from concord.decisions import write_outputs
 from concord.diagnose import Diagnosis, diagnose
 from concord.diagnose import write as write_diagnosis
@@ -122,3 +123,84 @@ def write_spec_folder(
     pcount = sum(len(st.parameters) for st in algo.strategies)
     write_diagnosis(root / "diagnosis.json", diagnosis)
     return SpecFolder(root, len(algo.strategies), pcount, items, diagnosis, notes)
+
+
+@dataclass
+class CombinedFolder:
+    out: Path
+    result: CombineResult
+    files: list[dict[str, object]]  # per input: label, strategies, parameters, verdict
+    notes: list[str] = field(default_factory=list)
+
+    @property
+    def strategies(self) -> int:
+        return len(self.result.spec.strategies)
+
+    @property
+    def parameters(self) -> int:
+        return sum(len(st.parameters) for st in self.result.spec.strategies)
+
+
+def write_combined(
+    result: CombineResult, out: str | Path, files: list[dict[str, object]]
+) -> CombinedFolder:
+    """Write a combined spec with the same writer as a single conversion (spec, FIXatdl, ...)."""
+    root = Path(out)
+    root.mkdir(parents=True, exist_ok=True)
+    items = list(result.review)
+    problem = write_outputs(root, result.spec)
+    if problem:
+        items.append(
+            ReviewItem(
+                None, "AlgoSpec", "orchestra_conflict", f"orchestra.xml not written: {problem}"
+            )
+        )
+    review = [i.to_dict() for i in items]
+    (root / "review.json").write_text(
+        json.dumps(review, indent=2) + "\n", encoding="utf-8", newline="\n"
+    )
+    (root / "combine.json").write_text(
+        json.dumps({"files": files}, indent=2) + "\n", encoding="utf-8", newline="\n"
+    )
+    return CombinedFolder(
+        root, CombineResult(result.spec, items, result.notes), files, result.notes
+    )
+
+
+def combine_documents(
+    sources: list[str | Path],
+    prefix: str,
+    out: str | Path,
+    *,
+    name: str,
+    fix_version: str = "latest",
+    dict_dir: str | Path | None = None,
+) -> CombinedFolder:
+    """Convert each PDF or HTML file (source id ``<prefix>-<slug of its name>``), then combine."""
+    from concord.site import slugify
+
+    docs: list[tuple[str, Path, DocSpec]] = []
+    for src in sources:
+        path = Path(src)
+        sid = f"{prefix}-{slugify(path.stem) or 'document'}"
+        docs.append(
+            (sid, path, spec_from_document(path, sid, fix_version=fix_version, dict_dir=dict_dir))
+        )
+    docs.sort(key=lambda d: d[0])
+    ids = [d[0] for d in docs]
+    for sid in sorted({i for i in ids if ids.count(i) > 1}):
+        raise ValueError(f"two files give the source id {sid!r}; rename one so ids are unique")
+    result = combine_specs([d[2].spec for d in docs], name=name, labels=ids)
+    result.review.extend(i for d in docs if d[2].spec.strategies for i in d[2].review)
+    result.notes.extend(dict.fromkeys(n for _, _, d in docs for n in d.notes))
+    files: list[dict[str, object]] = [
+        {
+            "label": sid,
+            "file": path.name,
+            "strategies": len(doc.spec.strategies),
+            "parameters": sum(len(x.parameters) for x in doc.spec.strategies),
+            "verdict": doc.diagnosis.verdict,
+        }
+        for sid, path, doc in docs
+    ]
+    return write_combined(result, out, files)
