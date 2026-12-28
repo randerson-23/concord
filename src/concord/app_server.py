@@ -29,6 +29,7 @@ from urllib.parse import parse_qs, quote, urlsplit
 
 from concord.check import run_check
 from concord.diagnose import Diagnosis, message
+from concord.diagnose import write as write_diagnosis
 from concord.diff import diff_specs
 from concord.diff_html import render_diff
 from concord.doctor import doctor_bytes
@@ -38,7 +39,7 @@ from concord.fixatdl import FixatdlError, read_fixatdl
 from concord.fixdict import dictionary_path
 from concord.roe_kit import no_network, run_kit
 from concord.site import STYLE_CSS, slugify
-from concord.spec_folder import write_spec_folder
+from concord.spec_folder import combine_documents, write_spec_folder
 
 MAX_UPLOAD = 50 * 1024 * 1024
 KINDS = {
@@ -122,7 +123,8 @@ def _index(root: Path, token: str) -> Response:
     )
     body = (
         f'<form method="post" action="/convert?t={t}" enctype="multipart/form-data">'
-        '<p><input type="file" name="file" accept=".pdf,application/pdf" required></p>'
+        '<p><input type="file" name="file" accept=".pdf,application/pdf,.html,.htm,text/html" '
+        "multiple required></p>"
         "<p><label>FIXatdl file, only to check it against the PDF: "
         '<input type="file" name="atdl" accept=".xml,application/xml,text/xml"></label></p>'
         f'<p>{choices}</p><p><button type="submit">Convert</button></p></form>'
@@ -144,8 +146,8 @@ def _index(root: Path, token: str) -> Response:
     return _html(200, _shell("Concord: convert a specification", body))
 
 
-def _multipart(headers: Mapping[str, str], body: bytes) -> dict[str, tuple[str | None, bytes]]:
-    """Fields of a multipart/form-data body as ``{name: (filename, bytes)}``."""
+def _parts(headers: Mapping[str, str], body: bytes) -> list[tuple[str, str | None, bytes]]:
+    """Every part of a multipart/form-data body, in order, as ``(name, filename, bytes)``."""
     ctype = headers.get("content-type", "")
     if not ctype.lower().startswith("multipart/form-data") or "boundary=" not in ctype:
         raise ValueError("Content-Type: expected multipart/form-data with a boundary")
@@ -155,15 +157,20 @@ def _multipart(headers: Mapping[str, str], body: bytes) -> dict[str, tuple[str |
         + b"\r\nMIME-Version: 1.0\r\n\r\n"
         + body
     )
-    fields: dict[str, tuple[str | None, bytes]] = {}
+    parts: list[tuple[str, str | None, bytes]] = []
     for part in msg.iter_parts():
         name = part.get_param("name", header="content-disposition")
         if isinstance(name, str):
             data = part.get_payload(decode=True) or b""
             raw = part.get_param("filename", header="content-disposition")
             # the raw name, folders and all: get_filename() would hide a path from the check
-            fields[name] = (collapse_rfc2231_value(raw) if raw is not None else None, data)
-    return fields
+            parts.append((name, collapse_rfc2231_value(raw) if raw is not None else None, data))
+    return parts
+
+
+def _multipart(headers: Mapping[str, str], body: bytes) -> dict[str, tuple[str | None, bytes]]:
+    """Fields of a multipart/form-data body as ``{name: (filename, bytes)}`` (the last wins)."""
+    return {name: (filename, data) for name, filename, data in _parts(headers, body)}
 
 
 def _safe_name(filename: str | None) -> str:
@@ -215,7 +222,72 @@ def _process(root: Path, token: str, name: str, data: bytes, kind: str) -> Respo
     return 303, {"Location": f"/result/{folder.name}?t={quote(token)}", "Content-Length": "0"}, b""
 
 
+def _combine(root: Path, token: str, files: list[tuple[str, bytes]]) -> Response:
+    """Several PDF or HTML files: convert each, combine them, show one result (item 51, D64)."""
+    names = [n for n, _ in files]
+    slug = "combined"
+    folder = _new_folder(root, slug)
+    try:
+        sources = []
+        for i, (name, data) in enumerate(files, 1):
+            ext = ".html" if name.lower().endswith((".html", ".htm")) else ".pdf"
+            saved = folder / f"source-{i}{ext}"
+            saved.write_bytes(data)
+            sources.append(saved)
+        with no_network():
+            made = combine_documents(sources, slug, folder, name="combined")
+    except Exception as exc:  # shown to the person, without a traceback; the server keeps serving
+        shutil.rmtree(folder, ignore_errors=True)
+        page = _shell(
+            "The conversion failed",
+            f"<p>{escape(', '.join(names))}: "
+            f"<code>{escape(type(exc).__name__)}: {escape(str(exc))}</code></p>"
+            f'<p><a href="/?t={quote(token)}">Back</a></p>',
+        )
+        return _html(500, page)
+    rows = []
+    by_label = {f"{slug}-source-{i}": n for i, n in enumerate(names, 1)}
+    for f in made.files:
+        rows.append({**f, "file": by_label.get(str(f["label"]), str(f["file"]))})
+    (folder / "combine.json").write_text(
+        json.dumps({"files": rows}, indent=2) + "\n", encoding="utf-8", newline="\n"
+    )
+    summary = f"{made.strategies} strategies, {made.parameters} parameters from {len(files)} files"
+    verdict = "ok" if made.strategies else "nothing_found"
+    write_diagnosis(
+        folder / "diagnosis.json",
+        Diagnosis("algo", 0, 0, 0, True, made.strategies, made.parameters, 0, verdict),
+    )
+    meta = {"name": f"{len(files)} files", "kind": "algo", "summary": summary, "verdict": verdict}
+    (folder / "meta.json").write_text(
+        json.dumps(meta, indent=2) + "\n", encoding="utf-8", newline="\n"
+    )
+    return 303, {"Location": f"/result/{folder.name}?t={quote(token)}", "Content-Length": "0"}, b""
+
+
+def _upload_kind(name: str, data: bytes) -> str:
+    """'pdf' or 'html' for an upload in a multi-file algo conversion, else a refusal."""
+    if data.startswith(b"%PDF-"):
+        return "pdf"
+    if name.lower().endswith((".html", ".htm")) and b"\x00" not in data:
+        return "html"
+    raise ValueError(f"file: {name!r} is neither a PDF nor an HTML page")
+
+
 def _convert(root: Path, token: str, headers: Mapping[str, str], body: bytes) -> Response:
+    try:
+        parts = _parts(headers, body)
+        uploads = [(_safe_name(f), d) for n, f, d in parts if n == "file"]
+        if len(uploads) > 1:
+            kind = next((d for n, _, d in parts if n == "kind"), b"algo")
+            if kind.decode("utf-8", "replace") != "algo":
+                raise ValueError("file: several files can only be converted as a broker algo spec")
+            for name, data in uploads:
+                _upload_kind(name, data)
+    except ValueError as exc:
+        return _text(400, str(exc))
+    if len(uploads) > 1:
+        return _combine(root, token, uploads)
     try:
         fields = _multipart(headers, body)
         if "file" not in fields:
@@ -378,6 +450,27 @@ def _reconvert(root: Path, token: str, body: bytes) -> Response:
     return _process(root, token, str(meta.get("name") or "document.pdf"), data, kind)
 
 
+def _combine_rows(base: Path) -> str:
+    """The per-file table of a combined conversion, so a file that gave nothing is visible."""
+    try:
+        files = json.loads((base / "combine.json").read_text(encoding="utf-8"))["files"]
+    except (OSError, ValueError, KeyError):
+        return ""
+    rows = []
+    for f in files:
+        verdict = str(f.get("verdict"))
+        said = "read" if verdict == "ok" else VERDICTS.get(verdict, verdict)
+        rows.append(
+            f"<tr><td>{escape(str(f.get('file')))}</td><td>{escape(str(f.get('strategies')))}</td>"
+            f"<td>{escape(str(f.get('parameters')))}</td><td>{escape(said)}</td></tr>"
+        )
+    return (
+        "<table><tr><th>File</th><th>Strategies</th><th>Parameters</th><th>Result</th></tr>"
+        + "".join(rows)
+        + "</table>"
+    )
+
+
 def _result(root: Path, token: str, folder: str) -> Response:
     """The page after a conversion: what was found, in plain words, and the next step."""
     if not _DIR.match(folder):
@@ -397,7 +490,10 @@ def _result(root: Path, token: str, folder: str) -> Response:
     body = [f"<p>{shown} as <strong>{mode}</strong>: {escape(message(diagnosis))}</p>"]
     pages_link = f"/out/{escape(folder)}/site/index.html?t={t}"
     body.append(f'<p><a href="{pages_link}">Open the converted pages</a></p>')
-    if diagnosis.verdict != "ok":
+    files = _combine_rows(base)
+    if files:
+        body.append(files)
+    elif diagnosis.verdict != "ok":
         label = f"Convert again as {KINDS[other].lower()}"
         body.append(
             f'<form method="post" action="/reconvert?t={t}">'

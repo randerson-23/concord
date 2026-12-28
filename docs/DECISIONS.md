@@ -928,3 +928,30 @@ file, so the diagnosis (D57) is unchanged for the NYSE document. The title is pa
 check (2026-12-27):** `deltix-ember-algos` (the public Ember VWAP page) gives 1 strategy, VWAP, identifier tag 76, 11 custom
 parameters, diagnosis `ok`, and one review item listing 8 standard rows; `nyse-pillar-to-algo-fix` (102 fields) still
 says `looks_like_roe`. No new dependency.
+
+## D64 · 2026-12-28 · Combine one broker's documents into one spec
+
+`concord.combine.combine_specs(specs, *, name, labels=None)` is pure and deterministic (item 51). Inputs are processed in
+(label, first source id) order, so the order given never changes the bytes (tested over all 6 orders). **Output:**
+strategies sorted by wire value then name; `sources` the union by id (the same id defined differently is an error); every
+citation keeps its own `source_id`, so each fact points at its own page. **Identifier tag:** all non-empty inputs must
+share one `strategy_identifier_tag`; otherwise `CombineError` names each input and its tag. An input with 0 strategies is
+skipped with a note (`note: <label>: no strategies, skipped`), not an error. **Same wire value** (or, for a strategy with
+none, the same name): if the strategies are equal apart from citations and review marks they merge and keep both
+documents' citations (strategy and parameters); otherwise the first by sorted label is kept and a `conflict` review item
+at `Strategy[@name='X']` names both sources and the differing fields (parameters by name); nothing from the loser is
+used. Never silent. **Writing:** `spec_folder.write_combined` uses the single-document writer (`write_outputs`: spec,
+FIXatdl, Orchestra, site) plus `review.json` and `combine.json` (one row per input: label, strategies, parameters,
+verdict). **CLI:** `concord combine SPEC_OR_FOLDER... --name N --out DIR`, and `concord tables A B C --to spec --name N
+--out DIR` with `--source-id` as a prefix (each file's id is `<prefix>-<slug of its name>`; two files giving one id is an
+error). Each document's own review items are carried over only for documents that gave strategies. **App:** the file
+input takes several PDF or HTML files; with more than one, each is stored as `source-<n>.<ext>`, the combined spec is the
+result (`combined-<n>`), and the result page lists each file with its strategy and parameter counts and its verdict, so
+a file that gave 0 is visible. Several files are algo-only (a `roe` or `check` kind with several files is refused), a
+file must be a PDF by its first bytes or an HTML page by its name, and the cap applies to the whole upload. A single
+file behaves exactly as before. **Local check (2026-12-28):** the 12 public Deltix Ember pages combine to 5 strategies
+(ICEBERG 6, PVOL 8, SOR 2, TWAP 12, VWAP 11 parameters; 39 in all), identifier tag 76, with 7 inputs skipped as empty
+(mmsim, nor, rfq, rfqr, sim, simulator, xor), the same bytes in reverse order. **`concord doctor` on the combined
+FIXatdl reports 1 error, not 0:** `Strategies/@strategyIdentifierTag: tag 76 ... FIX.Latest does not define it`. The
+finding is true (tag 76 ExecBroker was retired after FIX 4.4) and it is Deltix's choice, so it is left as it is; see
+the backlog follow-up. No new dependency.

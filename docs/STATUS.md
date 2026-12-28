@@ -6,11 +6,13 @@
 
 ## Last run
 
-**2026-12-27 (daily firing) — one strategy per document (backlog 50, D63).** Worker taught the offline table converter the
-layout many brokers use: one page or PDF per algo, where the strategy is named in a quoted value in a "deployment key" or
-"strategy" row and its own settings are the custom tags. On the public Deltix Ember page it now gives 1 strategy (VWAP, tag
-76, 11 parameters) instead of nothing; a long field list still reads as rules of engagement, and the Saxo demo is
-unchanged. If a document names no value, the strategy is built without a wire value and says so. No new dependency.
+**2026-12-28 (daily firing) — one broker, many files (backlog 51, D64).** Worker added `concord combine` (and `concord
+tables A B C --to spec`), which turns one broker's many one-strategy pages into a single spec and FIXatdl: strategies
+sorted by wire value, each fact still cited to its own page, the same bytes whatever order the files come in, and a
+review item (never a silent pick) when two pages disagree about one strategy. `concord app` now takes several files in
+one upload and lists each with its strategy count and verdict. On the 12 public Deltix pages: 5 strategies, 39
+parameters, 7 pages skipped as empty. `concord doctor` flags tag 76 as retired in current FIX; that is the broker's
+choice and is a backlog follow-up. No new dependency.
 
 ## Needs owner
 

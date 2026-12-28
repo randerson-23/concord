@@ -268,8 +268,15 @@ def main(argv: list[str] | None = None) -> int:
         help="apply decisions.json to the spec and rewrite the outputs (no model call)",
     )
     tb = sub.add_parser("tables", help="extract FIX field tables from a PDF or HTML, no model call")
-    tb.add_argument("source", help="a PDF or HTML specification")
-    tb.add_argument("--source-id", required=True, help="source id used in citations")
+    tb.add_argument(
+        "source", nargs="+", help="a PDF or HTML specification (several with --to spec: combined)"
+    )
+    tb.add_argument(
+        "--source-id",
+        required=True,
+        help="source id used in citations (several files: a prefix, <prefix>-<file name>)",
+    )
+    tb.add_argument("--name", help="several files: the broker's name for the combined spec")
     tb.add_argument("--fix-version", choices=["4.2", "4.4", "latest"], default="latest")
     tb.add_argument("--dict-dir", help="directory holding the Orchestra dictionary files")
     tb.add_argument("--out", help="write fields.json here and audit.html beside it")
@@ -282,6 +289,10 @@ def main(argv: list[str] | None = None) -> int:
     tb.add_argument(
         "--site", metavar="DIR", help="also write browsable pages (needs --to orchestra)"
     )
+    cb = sub.add_parser("combine", help="combine one broker's specs (many documents) into one")
+    cb.add_argument("inputs", nargs="+", help="spec.json files or conversion folders")
+    cb.add_argument("--name", required=True, help="the broker's name")
+    cb.add_argument("--out", required=True, help="folder for the combined spec and outputs")
     dr = sub.add_parser("doctor", help="health-check broker FIXatdl files: offline, no PDF needed")
     dr.add_argument("paths", nargs="+", help="FIXatdl files, or folders of *.xml files")
     dr.add_argument("--out", help="folder for doctor.json and doctor.html")
@@ -661,7 +672,50 @@ def main(argv: list[str] | None = None) -> int:
             print(text)
             if args.fail_on_breaking and tables_report.has_breaking:
                 return 2
+        elif args.cmd == "combine":
+            from concord.combine import combine_specs
+            from concord.spec_folder import write_combined
+
+            paths = [Path(p) / "spec.json" if Path(p).is_dir() else Path(p) for p in args.inputs]
+            loaded = [_load(str(p)) for p in paths]
+            labels = [(p.resolve().parent.name if p.stem == "spec" else p.stem) for p in paths]
+            combined = combine_specs(loaded, name=args.name, labels=labels)
+            files: list[dict[str, object]] = [
+                {"label": lb, "strategies": len(sp.strategies)}
+                for lb, sp in zip(labels, loaded, strict=True)
+            ]
+            made = write_combined(combined, args.out, sorted(files, key=lambda f: str(f["label"])))
+            for note in made.notes:
+                print(note, file=sys.stderr)
+            print(
+                f"{made.strategies} strategies, {made.parameters} parameters, "
+                f"{len(made.result.review)} review items; wrote {made.out}"
+            )
+            return 2 if made.result.review else 0
         elif args.cmd == "tables":
+            if args.to == "spec" and len(args.source) > 1:
+                if not args.out or not args.name:
+                    raise ValueError("several files with --to spec need --out DIR and --name NAME")
+                from concord.spec_folder import combine_documents
+
+                made = combine_documents(
+                    args.source,
+                    args.source_id,
+                    args.out,
+                    name=args.name,
+                    fix_version=args.fix_version,
+                    dict_dir=args.dict_dir,
+                )
+                for note in made.notes:
+                    print(note, file=sys.stderr)
+                print(
+                    f"{made.strategies} strategies, {made.parameters} parameters, "
+                    f"{len(made.result.review)} review items; wrote {made.out}"
+                )
+                return 2 if made.result.review else 0
+            if len(args.source) > 1:
+                raise ValueError("several files need --to spec")
+            args.source = args.source[0]
             if args.to == "spec":
                 if not args.out:
                     raise ValueError("--to spec needs --out DIR")

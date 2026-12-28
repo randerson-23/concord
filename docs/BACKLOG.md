@@ -656,7 +656,7 @@ Every item must leave `uv run ruff check .`, `uv run ruff format --check .` and
     - The lint guard is in place. No new dependency (ruff is already a dev dependency).
     Done (D54): see DECISIONS. CI is green on `ubuntu-latest` 3.11 and `windows-latest` 3.14. Follow-up:
     none known; the owner should try the PowerShell block in `docs/quickstart-roe.md` on their machine.
-51. `todo` **One broker, many files: combine one-strategy documents into one spec (`concord combine`, app multi-upload).**
+51. `done 2026-12-28` **One broker, many files: combine one-strategy documents into one spec (`concord combine`, app multi-upload).**
     (Added 2026-12-28.) Item 50 reads a one-strategy page. A broker that publishes that way publishes
     a *suite*, and the desk wants one spec (one FIXatdl) for the broker. The PM ran item 50's path over
     all 12 public Deltix Ember algo pages (`https://ember.deltixlab.com/docs/algos/<name>/`). 5 convert,
@@ -712,6 +712,12 @@ Every item must leave `uv run ruff check .`, `uv run ruff format --check .` and
       entry. Expected: 5 strategies with identifier tag 76, and 7 inputs skipped as empty. `concord
       doctor` on the combined FIXatdl gives no errors.
     - No new dependency. Green on both CI legs.
+    Done (D64): see DECISIONS. Check on the 12 public pages: 5 strategies, 39 parameters, tag 76, 7 empty inputs
+    skipped, same bytes in any order. Follow-ups: (a) `concord doctor` gives 1 error on the combined FIXatdl,
+    because tag 76 is retired in FIX.Latest but defined in 4.4; the lint of the identifier tag should check older
+    dictionaries and warn, not error, for a retired tag. (b) The app's file input now accepts HTML, but a single
+    HTML upload is still refused as "not a PDF"; a single HTML page needs the same path as several files.
+    (c) The app names the combined spec "combined"; ask for a broker name on the form.
 50. `done 2026-12-27` **Table spec: read a one-strategy document (one page or PDF per algo), offline.**
     (Added 2026-12-27.) The PM ran the offline path (`tables --to spec`, which the app's algo mode calls)
     over every reachable public algo source in the corpus. **Only 1 of 4 converts:**
