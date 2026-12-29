@@ -177,21 +177,23 @@ def test_a_three_file_upload_gives_one_combined_result_with_a_row_per_file(
     root = tmp_path / "app"
     files = [(f"{k}.html", docs[k].read_bytes()) for k in ("a", "b", "empty")]
     status, hdrs, _ = send(root, files)
-    assert status == 303 and hdrs["Location"] == f"/result/combined-1?t={TOKEN}"
-    folder = root / "combined-1"
+    assert status == 303 and hdrs["Location"] == f"/result/a-1?t={TOKEN}"
+    folder = root / "a-1"
     assert (folder / "source-1.html").is_file() and (folder / "source-3.html").is_file()
     assert (folder / "strategies.xml").is_file()
-    status, _, page_bytes = get(root, f"/result/combined-1?t={TOKEN}")
+    status, _, page_bytes = get(root, f"/result/a-1?t={TOKEN}")
     text = page_bytes.decode("utf-8")
     assert status == 200 and "2 strategies" in text.replace("Found ", "")
     for name in ("a.html", "b.html", "empty.html"):
         assert name in text
     assert "Nothing recognisable found" in text  # the file that gave 0 is visible
     assert "Convert again" not in text
-    first = (folder / "spec.json").read_bytes()
-    send(root, list(reversed(files)))
-    assert (root / "combined-2" / "spec.json").read_bytes() != b""
-    assert json.loads(first)["provider"] == "combined"
+    first = json.loads((folder / "spec.json").read_text(encoding="utf-8"))
+    assert first["provider"] == "a"  # no name given: the first file's stem
+    send(root, list(reversed(files)))  # the folder is named for its first file: empty-1
+    second = json.loads((root / "empty-1" / "spec.json").read_text(encoding="utf-8"))
+    names = [[st["name"] for st in x["strategies"]] for x in (first, second)]
+    assert names[0] == names[1] == ["TWAP", "VWAP"]
 
 
 def test_multi_upload_refusals(docs: dict[str, Path], tmp_path: Path) -> None:
@@ -207,3 +209,52 @@ def test_a_single_file_upload_behaves_as_before(tmp_path: Path) -> None:
     status, hdrs, _ = post(tmp_path / "app", "Acme Spec.pdf", algo_pdf())
     assert status == 303 and "/result/acme-spec-1" in hdrs["Location"]
     assert not (tmp_path / "app" / "acme-spec-1" / "combine.json").exists()
+
+
+def test_a_single_html_page_converts_like_the_command_line(
+    docs: dict[str, Path], tmp_path: Path
+) -> None:
+    root = tmp_path / "app"
+    html = docs["a"].read_bytes()
+    status, hdrs, _ = send(root, [("Acme VWAP.html", b"\xef\xbb\xbf  \n" + html)])
+    assert status == 303 and hdrs["Location"] == f"/result/acme-vwap-1?t={TOKEN}"
+    cli = tmp_path / "cli"
+    src = tmp_path / "x.html"
+    src.write_bytes(b"\xef\xbb\xbf  \n" + html)
+    assert main(
+        ["tables", str(src), "--source-id", "acme-vwap", "--to", "spec", "--out", str(cli)]
+    ) in (0, 2)
+    for name in ("spec.json", "strategies.xml", "review.json"):
+        assert (root / "acme-vwap-1" / name).read_bytes() == (cli / name).read_bytes()
+    assert (root / "acme-vwap-1" / "source.html").is_file()
+    assert get(root, f"/result/acme-vwap-1?t={TOKEN}")[0] == 200
+    doctype = send(root, [("p.htm", b"<!DOCTYPE HTML><html><body></body></html>")])
+    assert doctype[0] == 303
+
+
+def test_other_single_uploads_are_refused_naming_both_types(
+    docs: dict[str, Path], tmp_path: Path
+) -> None:
+    root = tmp_path / "app"
+    status, _, text = send(root, [("notes.txt", b"hello")])
+    assert status == 400 and b"PDF" in text and b"HTML" in text
+    # a name does not make it HTML, and RoE mode stays PDF only
+    assert send(root, [("fake.html", b"hello")])[0] == 400
+    assert send(root, [("a.html", docs["a"].read_bytes())], kind="roe")[0] == 400
+    assert not root.exists()
+
+
+def test_the_broker_name_names_the_spec_and_the_folder(
+    docs: dict[str, Path], tmp_path: Path
+) -> None:
+    root = tmp_path / "app"
+    headers, body = upload([(f"{k}.html", docs[k].read_bytes()) for k in "abc"])
+    extra = f'--{BOUNDARY}\r\nContent-Disposition: form-data; name="name"\r\n\r\nAcme Algos\r\n'
+    body = extra.encode() + body
+    status, hdrs, _ = handle(
+        "POST", f"/convert?t={TOKEN}", headers, body, root=root, token=TOKEN, port=PORT
+    )
+    assert status == 303 and hdrs["Location"] == f"/result/acme-algos-1?t={TOKEN}"
+    spec = json.loads((root / "acme-algos-1" / "spec.json").read_text(encoding="utf-8"))
+    assert spec["provider"] == "Acme Algos"
+    assert {s["id"] for s in spec["sources"]} == {f"acme-algos-source-{i}" for i in (1, 2, 3)}

@@ -22,7 +22,7 @@ from concord.fixatdl import write_fixatdl
 from concord.fixdict import dictionary_path, load_dictionary
 from concord.html import read_html
 from concord.ir import SourceDocument
-from concord.lint import Finding, lint_spec
+from concord.lint import Finding, lint_spec, other_dictionaries
 from concord.orchestra import write_orchestra
 from concord.pdf import read_pdf
 from concord.site import write_site
@@ -115,7 +115,7 @@ def convert_source(
         if c.quote:
             item["quotes"] = [{"page": c.page, "quote": c.quote}]
         review.append(item)
-    findings = lint_spec(spec, wanted, latest)
+    findings = lint_spec(spec, wanted, latest, other_dictionaries(fix_version, dict_dir))
     for f in findings:
         if f.severity == "error":
             review.append(

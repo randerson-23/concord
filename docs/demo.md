@@ -29,7 +29,8 @@ Numbers below are from the real run on 2026-12-17.
    and a "human-verified" mark where a person decided.
 6. **FIXatdl and FIX Orchestra** (`merge/strategies.xml`, `merge/orchestra.xml`). The machine-readable
    files a trading system loads.
-7. **Lint** (`lint.txt`). Standard tags are checked against the FIX dictionary: 0 errors, 0 warnings. Where
+7. **Lint** (`lint.txt`). Standard tags are checked against the FIX dictionary: 0 errors and 17 warnings, all of them deprecation notices (the
+   dictionary marks tags 111 `MaxFloor`, 848 and 849 deprecated since FIX 5.0). Where
    Saxo's table states no type for a standard tag (for example 775 `BookingType`), Concord takes the type
    from the FIX dictionary; custom tags stay text.
 
