@@ -656,6 +656,46 @@ Every item must leave `uv run ruff check .`, `uv run ruff format --check .` and
     - The lint guard is in place. No new dependency (ruff is already a dev dependency).
     Done (D54): see DECISIONS. CI is green on `ubuntu-latest` 3.11 and `windows-latest` 3.14. Follow-up:
     none known; the owner should try the PowerShell block in `docs/quickstart-roe.md` on their machine.
+52. `todo` **Polish from 51: a tag removed in later FIX versions is a warning, not an error; single HTML upload; broker name.**
+    (Added 2026-12-29.) Three follow-ups from D64, all of which a desk would hit on its first real use.
+    (a) **A false error.** `concord doctor` (and `lint`) gives an *error* on the combined Deltix FIXatdl
+    because tag 76 is unknown. The PM checked the pinned dictionaries:
+    - `OrchestraFIX42.xml` defines `76 ExecBroker` (String, added FIX.2.7).
+    - `OrchestraFIX44.xml` and `OrchestraFIXLatest.xml` do not define it at all: it was removed.
+    - Separately, FIX.Latest marks 264 fields with a `deprecated="FIX.x"` attribute, which we do not
+      read today.
+    A desk told "error" about a legal tag in a broker's file stops trusting the tool. Do this:
+    - In `fixdict`, read `deprecated` onto `DictField` (new optional field).
+    - In `lint_spec`, when a standard tag (under 5000) is not in the chosen dictionary:
+      - look it up in the other bundled dictionaries (4.4, then 4.2) when their files are present;
+      - if found, emit a **warning** of kind `removed_in_later_version`, for example "tag 76
+        ExecBroker is defined in FIX 4.2 but not in FIX Latest";
+      - if it is in none of them, it is an error, as today.
+    - When the chosen dictionary marks a field `deprecated`, emit a warning of kind `deprecated`.
+    - `doctor` passes these warnings through, so the combined Deltix FIXatdl gives 0 errors.
+    (b) **Single HTML upload.** The app's algo-mode input accepts `.html`, but one HTML file is refused as
+    "not a PDF", while several HTML files work. Route a single file by its sniffed type:
+    - `%PDF-` goes to the PDF path;
+    - `<!doctype html` or `<html` (case-insensitive, after BOM/whitespace) goes to the HTML table path,
+      the same as `tables` on an `.html` file;
+    - anything else is a 400 that names both accepted types. RoE mode stays PDF only.
+    (c) **Broker name.** The combined spec is named "combined". Add an optional "Broker or spec name"
+    text field to the algo form. Use it for the spec name and the folder slug (D56 slug rules), and
+    fall back to the first file's stem.
+    Acceptance:
+    - Lint: with all three dictionaries present (test fixtures: a tiny synthetic Orchestra XML per
+      version, as the existing fixdict tests build them), a tag present only in "4.2" gives the
+      warning, not an error. A tag in none gives an error. A `deprecated` field gives the warning.
+      With only the Latest file present, the behaviour is unchanged.
+    - App via `handle`:
+      - a single synthetic HTML table page in algo mode converts, the same as `tables` on it, byte
+        for byte;
+      - a `.txt` upload gives 400;
+      - a three-file upload with name "Acme Algos" lands in `acme-algos-1` with spec name "Acme
+        Algos".
+    - Local check (not a test): re-run the D64 Deltix combine and `doctor`. Expected: 0 errors, and a
+      warning for tag 76. Record it in the DECISIONS entry.
+    - No new dependency. Green on both CI legs.
 51. `done 2026-12-28` **One broker, many files: combine one-strategy documents into one spec (`concord combine`, app multi-upload).**
     (Added 2026-12-28.) Item 50 reads a one-strategy page. A broker that publishes that way publishes
     a *suite*, and the desk wants one spec (one FIXatdl) for the broker. The PM ran item 50's path over
