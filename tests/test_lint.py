@@ -290,3 +290,57 @@ def test_real_dictionary_lints_the_fixture_and_public_samples() -> None:
             for finding in lint_spec(spec, latest):
                 counts[finding.severity] += 1
     assert counts["files"] > 20  # the counts are reported in STATUS, not asserted
+
+
+# ---- item 52: a tag removed in later versions is a warning; deprecated fields warn too
+
+
+def _with_fields(xml: str, *rows: str) -> str:
+    return xml.replace("</fixr:fields>", "".join(rows) + "</fixr:fields>")
+
+
+def test_a_tag_only_in_an_older_version_is_a_warning_not_an_error(tmp_path: Path) -> None:
+    (tmp_path / "OrchestraFIXLatest.xml").write_text(LATEST, encoding="utf-8")
+    old = _with_fields(FIX42, '<fixr:field id="76" name="ExecBroker" type="String"/>')
+    (tmp_path / "OrchestraFIX42.xml").write_text(old, encoding="utf-8")
+    spec = _spec(ident=76, wires=("VWAP",))
+    from concord.lint import other_dictionaries
+
+    latest = load_dictionary(dictionary_path("latest", tmp_path))
+    others = other_dictionaries("latest", tmp_path)  # 4.4 is absent, 4.2 is there
+    assert [d.label for d in others] == ["FIX.4.2"]
+    found = lint_spec(spec, latest, None, others)
+    warn = [f for f in found if f.kind == "removed_in_later_version"]
+    assert len(warn) == 1 and warn[0].severity == "warning"
+    assert "tag 76 (ExecBroker) is defined in FIX.4.2 but not in FIX.Latest" in warn[0].message
+    assert warn[0].to_dict()["kind"] == "removed_in_later_version"
+    assert [f for f in found if f.severity == "error"] == []
+    # a tag in none of them is still an error; with only Latest present nothing changes
+    assert [f.severity for f in lint_spec(_spec(ident=77, wires=("V",)), latest, None, others)][
+        :1
+    ] == ["error"]
+    assert [f.severity for f in lint_spec(spec, latest)][:1] == ["error"]
+    assert "kind" not in lint_spec(spec, latest)[0].to_dict()
+
+
+def test_a_deprecated_field_is_a_warning(tmp_path: Path) -> None:
+    xml = _with_fields(
+        LATEST,
+        '<fixr:field id="126" name="ExpireTime" type="UTCTimestamp" deprecated="FIX.5.0SP1"/>',
+    )
+    xml = xml.replace('<fixr:field id="126" name="ExpireTime" type="UTCTimestamp"/>', "", 1)
+    (tmp_path / "OrchestraFIXLatest.xml").write_text(xml, encoding="utf-8")
+    latest = load_dictionary(dictionary_path("latest", tmp_path))
+    assert latest.fields[126].deprecated == "FIX.5.0SP1"
+    spec = _spec(_p("Expire", ParamType.UTC_TIMESTAMP, 126), wires=("1",))
+    found = [f for f in lint_spec(spec, latest) if f.kind == "deprecated"]
+    assert len(found) == 1 and found[0].severity == "warning"
+    assert "tag 126 (ExpireTime) is deprecated since FIX.5.0SP1" in found[0].message
+    ok = load_dictionary(dictionary_path("latest", _dir_with(tmp_path / "ok", LATEST)))
+    assert [f for f in lint_spec(spec, ok) if f.kind] == []
+
+
+def _dir_with(path: Path, latest: str) -> Path:
+    path.mkdir()
+    (path / "OrchestraFIXLatest.xml").write_text(latest, encoding="utf-8")
+    return path

@@ -656,7 +656,7 @@ Every item must leave `uv run ruff check .`, `uv run ruff format --check .` and
     - The lint guard is in place. No new dependency (ruff is already a dev dependency).
     Done (D54): see DECISIONS. CI is green on `ubuntu-latest` 3.11 and `windows-latest` 3.14. Follow-up:
     none known; the owner should try the PowerShell block in `docs/quickstart-roe.md` on their machine.
-52. `todo` **Polish from 51: a tag removed in later FIX versions is a warning, not an error; single HTML upload; broker name.**
+52. `done 2026-12-29` **Polish from 51: a tag removed in later FIX versions is a warning, not an error; single HTML upload; broker name.**
     (Added 2026-12-29.) Three follow-ups from D64, all of which a desk would hit on its first real use.
     (a) **A false error.** `concord doctor` (and `lint`) gives an *error* on the combined Deltix FIXatdl
     because tag 76 is unknown. The PM checked the pinned dictionaries:
@@ -696,6 +696,8 @@ Every item must leave `uv run ruff check .`, `uv run ruff format --check .` and
     - Local check (not a test): re-run the D64 Deltix combine and `doctor`. Expected: 0 errors, and a
       warning for tag 76. Record it in the DECISIONS entry.
     - No new dependency. Green on both CI legs.
+    Done (D65): see DECISIONS. Follow-up: none known; `concord diff` and the site could show the new finding
+    kinds, but nothing needs them yet.
 51. `done 2026-12-28` **One broker, many files: combine one-strategy documents into one spec (`concord combine`, app multi-upload).**
     (Added 2026-12-28.) Item 50 reads a one-strategy page. A broker that publishes that way publishes
     a *suite*, and the desk wants one spec (one FIXatdl) for the broker. The PM ran item 50's path over

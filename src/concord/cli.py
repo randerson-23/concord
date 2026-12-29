@@ -34,7 +34,7 @@ from concord.fixdict import dictionary_path, load_dictionary
 from concord.html import read_html
 from concord.ir import AlgoSpec, SourceDocument
 from concord.library import entry_for, write_library
-from concord.lint import lint_spec
+from concord.lint import lint_spec, other_dictionaries
 from concord.orchestra import write_orchestra
 from concord.orchestra_read import read_orchestra
 from concord.pdf import Page, read_pdf
@@ -608,7 +608,9 @@ def main(argv: list[str] | None = None) -> int:
             latest = None
             if version != "latest":
                 latest = load_dictionary(dictionary_path("latest", args.dict_dir))
-            findings = lint_spec(_load(args.spec), wanted, latest)
+            findings = lint_spec(
+                _load(args.spec), wanted, latest, other_dictionaries(version, args.dict_dir)
+            )
             if args.format == "json":
                 print(json.dumps([f.to_dict() for f in findings], indent=2))
             else:

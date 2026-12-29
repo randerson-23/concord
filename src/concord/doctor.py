@@ -22,7 +22,7 @@ from lxml import etree
 from concord.fixatdl import FixatdlError, read_fixatdl
 from concord.fixdict import dictionary_path, load_dictionary
 from concord.ir import AlgoSpec, Parameter, ParamType
-from concord.lint import lint_spec
+from concord.lint import lint_spec, other_dictionaries
 
 XSD_ENV = "CONCORD_FIXATDL_XSD_DIR"
 _INT_TYPES = {
@@ -279,7 +279,10 @@ def _lint_findings(spec: AlgoSpec) -> list[Finding]:
                 "standard tags not checked: the FIX dictionary was not found (run `concord dict fetch`)",
             )
         ]
-    return [Finding(f.severity, "lint", f.location, f.message) for f in lint_spec(spec, wanted)]
+    return [
+        Finding(f.severity, f.kind or "lint", f.location, f.message)
+        for f in lint_spec(spec, wanted, None, other_dictionaries("latest"))
+    ]
 
 
 def doctor_bytes(data: bytes, name: str = "(bytes)") -> DoctorReport:

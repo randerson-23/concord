@@ -54,6 +54,7 @@ class DictField:
     name: str
     type: str  # a datatype name, or a code set name
     union: str | None = None  # unionDataType: extra values allowed beyond the code set
+    deprecated: str | None = None  # the FIX version that deprecated it, when the file says so
 
 
 @dataclass(frozen=True)
@@ -125,7 +126,11 @@ def load_dictionary(path: str | Path) -> FixDictionary:
             if el.tag == _FIELD and parent is not None and parent.tag == _FIELDS:
                 tag = int(el.get("id", "0"))
                 result.fields[tag] = DictField(
-                    tag, el.get("name", ""), el.get("type", ""), el.get("unionDataType")
+                    tag,
+                    el.get("name", ""),
+                    el.get("type", ""),
+                    el.get("unionDataType"),
+                    el.get("deprecated"),
                 )
             elif el.tag == _CODESET and parent is not None and parent.tag == _CODESETS:
                 values = {c.get("value", ""): c.get("name", "") for c in el.iter(_CODE)}

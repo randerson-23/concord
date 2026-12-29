@@ -15,7 +15,7 @@ from concord.diff import diff_specs
 from concord.fixatdl import FixatdlError, read_fixatdl_file
 from concord.fixdict import DictionaryError, FixDictionary, dictionary_path, load_dictionary
 from concord.ir import AlgoSpec
-from concord.lint import lint_spec
+from concord.lint import lint_spec, other_dictionaries
 
 MAX_BYTES = 20_000_000
 MAX_CODES = 200  # code-set values returned for one field, so an answer stays small
@@ -86,7 +86,10 @@ def lint_spec_tool(
     spec, warnings = load_spec(path)
     wanted = _dictionary(fix_version, dict_dir)
     latest = None if fix_version == "latest" else _dictionary("latest", dict_dir)
-    findings = [f.to_dict() for f in lint_spec(spec, wanted, latest)]
+    findings = [
+        f.to_dict()
+        for f in lint_spec(spec, wanted, latest, other_dictionaries(fix_version, dict_dir))
+    ]
     errors = sum(1 for f in findings if f["severity"] == "error")
     summary = f"{errors} errors, {len(findings) - errors} warnings against {wanted.label}"
     return {"summary": summary, "data": {"findings": findings, "reader_warnings": warnings}}

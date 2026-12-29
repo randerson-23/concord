@@ -955,3 +955,23 @@ file behaves exactly as before. **Local check (2026-12-28):** the 12 public Delt
 FIXatdl reports 1 error, not 0:** `Strategies/@strategyIdentifierTag: tag 76 ... FIX.Latest does not define it`. The
 finding is true (tag 76 ExecBroker was retired after FIX 4.4) and it is Deltix's choice, so it is left as it is; see
 the backlog follow-up. No new dependency.
+
+## D65 · 2026-12-29 · Retired and deprecated tags warn; single HTML upload; broker name
+
+(Item 52, polish from D64.) **Lint.** `fixdict.DictField` has a new optional `deprecated` (the `deprecated="FIX.x"`
+attribute Orchestra puts on fields). `lint_spec(spec, dictionary, latest=None, others=None)`: when a standard tag (under
+5000) is not in the chosen dictionary, it is still a warning if Latest has it (as before); else if one of `others` (the
+bundled 4.4, then 4.2, when their files are present, from `lint.other_dictionaries`) defines it, the finding is a
+**warning** of kind `removed_in_later_version` ("tag 76 (ExecBroker) is defined in FIX.4.2 but not in FIX.Latest ..."); in
+none of them it is an **error**, as before. A tag the chosen dictionary marks deprecated gives a warning of kind
+`deprecated`. `Finding` gained an optional `kind`, left out of its JSON when empty, so older output keeps its shape;
+`doctor` shows the kind in place of "lint". With only Latest present nothing changes. `lint`, the MCP lint tool, the
+pipeline and `doctor` all pass the older dictionaries. **Side effect, accepted:** the Saxo demo's `lint.txt` now has 17
+deprecation warnings (tags 111, 848, 849) and still 0 errors; `docs/demo.md` says so. **App.** One uploaded file is
+routed by what it starts with, never its name: `%PDF-` is a PDF; `<!doctype html` or `<html` (any case, after a BOM and
+whitespace) is an HTML page, converted by the same code as `tables` and stored as `source.html`; anything else is a 400
+naming both types, and an HTML page in any mode but algo is refused. Several files use the same check. The reconvert
+button shows only when a `source.pdf` was saved. An optional "Broker or spec name" field names the spec (`provider`) and
+the folder slug; without it the first file's stem is used (so a combined result is now `<first-stem>-<n>`, no longer
+`combined-<n>`). **Local check (2026-12-29):** the 12 Deltix pages combine as in D64, and `concord doctor` on the
+combined FIXatdl gives 0 errors and 1 warning, `removed_in_later_version` for tag 76. No new dependency.

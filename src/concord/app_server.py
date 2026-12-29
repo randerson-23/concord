@@ -125,6 +125,7 @@ def _index(root: Path, token: str) -> Response:
         f'<form method="post" action="/convert?t={t}" enctype="multipart/form-data">'
         '<p><input type="file" name="file" accept=".pdf,application/pdf,.html,.htm,text/html" '
         "multiple required></p>"
+        '<p><label>Broker or spec name (optional): <input type="text" name="name"></label></p>'
         "<p><label>FIXatdl file, only to check it against the PDF: "
         '<input type="file" name="atdl" accept=".xml,application/xml,text/xml"></label></p>'
         f'<p>{choices}</p><p><button type="submit">Convert</button></p></form>'
@@ -191,11 +192,19 @@ def _new_folder(root: Path, slug: str) -> Path:
             n += 1
 
 
-def _process(root: Path, token: str, name: str, data: bytes, kind: str) -> Response:
-    """Convert saved PDF bytes into a new folder and redirect to its result page."""
-    slug = slugify(Path(name).stem) or "document"
+def _process(
+    root: Path,
+    token: str,
+    name: str,
+    data: bytes,
+    kind: str,
+    broker: str = "",
+    found: str = "pdf",
+) -> Response:
+    """Convert saved PDF or HTML bytes into a new folder and redirect to its result page."""
+    slug = (slugify(broker) if broker else slugify(Path(name).stem)) or "document"
     folder = _new_folder(root, slug)
-    pdf = folder / "source.pdf"
+    pdf = folder / ("source.html" if found == "html" else "source.pdf")
     pdf.write_bytes(data)
     try:
         with no_network():
@@ -222,20 +231,21 @@ def _process(root: Path, token: str, name: str, data: bytes, kind: str) -> Respo
     return 303, {"Location": f"/result/{folder.name}?t={quote(token)}", "Content-Length": "0"}, b""
 
 
-def _combine(root: Path, token: str, files: list[tuple[str, bytes]]) -> Response:
+def _combine(root: Path, token: str, files: list[tuple[str, bytes]], broker: str = "") -> Response:
     """Several PDF or HTML files: convert each, combine them, show one result (item 51, D64)."""
     names = [n for n, _ in files]
-    slug = "combined"
+    label = broker or Path(names[0]).stem
+    slug = slugify(label) or "combined"
     folder = _new_folder(root, slug)
     try:
         sources = []
         for i, (name, data) in enumerate(files, 1):
-            ext = ".html" if name.lower().endswith((".html", ".htm")) else ".pdf"
+            ext = ".html" if _upload_kind(name, data) == "html" else ".pdf"
             saved = folder / f"source-{i}{ext}"
             saved.write_bytes(data)
             sources.append(saved)
         with no_network():
-            made = combine_documents(sources, slug, folder, name="combined")
+            made = combine_documents(sources, slug, folder, name=label)
     except Exception as exc:  # shown to the person, without a traceback; the server keeps serving
         shutil.rmtree(folder, ignore_errors=True)
         page = _shell(
@@ -265,13 +275,19 @@ def _combine(root: Path, token: str, files: list[tuple[str, bytes]]) -> Response
     return 303, {"Location": f"/result/{folder.name}?t={quote(token)}", "Content-Length": "0"}, b""
 
 
+_HTML_START = re.compile(rb"\s*(<!doctype\s+html|<html)", re.IGNORECASE)
+
+
 def _upload_kind(name: str, data: bytes) -> str:
-    """'pdf' or 'html' for an upload in a multi-file algo conversion, else a refusal."""
+    """'pdf' or 'html', by what the file starts with (never its name), else a refusal."""
     if data.startswith(b"%PDF-"):
         return "pdf"
-    if name.lower().endswith((".html", ".htm")) and b"\x00" not in data:
+    if _HTML_START.match(data.removeprefix(b"\xef\xbb\xbf")):
         return "html"
-    raise ValueError(f"file: {name!r} is neither a PDF nor an HTML page")
+    raise ValueError(
+        f"file: {name!r} is not a PDF (it does not start with %PDF-) or an HTML page "
+        "(it does not start with <!doctype html or <html)"
+    )
 
 
 def _convert(root: Path, token: str, headers: Mapping[str, str], body: bytes) -> Response:
@@ -286,8 +302,9 @@ def _convert(root: Path, token: str, headers: Mapping[str, str], body: bytes) ->
                 _upload_kind(name, data)
     except ValueError as exc:
         return _text(400, str(exc))
+    broker = next((d.decode("utf-8", "replace").strip() for n, _, d in parts if n == "name"), "")
     if len(uploads) > 1:
-        return _combine(root, token, uploads)
+        return _combine(root, token, uploads, broker)
     try:
         fields = _multipart(headers, body)
         if "file" not in fields:
@@ -297,13 +314,14 @@ def _convert(root: Path, token: str, headers: Mapping[str, str], body: bytes) ->
         kind = fields.get("kind", (None, b"algo"))[1].decode("utf-8", "replace")
         if kind not in KINDS:
             raise ValueError(f"kind: expected one of {sorted(KINDS)}, got {kind!r}")
-        if not data.startswith(b"%PDF-"):
-            raise ValueError(f"file: {name!r} is not a PDF (it does not start with %PDF-)")
+        found = _upload_kind(name, data)
+        if found == "html" and kind != "algo":
+            raise ValueError(f"file: {name!r} is an HTML page, which only the algo mode reads")
     except ValueError as exc:
         return _text(400, str(exc))
     if kind == "check":
         return _check(root, token, fields, name, data)
-    return _process(root, token, name, data, kind)
+    return _process(root, token, name, data, kind, broker, found)
 
 
 def _check(
@@ -493,7 +511,7 @@ def _result(root: Path, token: str, folder: str) -> Response:
     files = _combine_rows(base)
     if files:
         body.append(files)
-    elif diagnosis.verdict != "ok":
+    elif diagnosis.verdict != "ok" and (base / "source.pdf").is_file():
         label = f"Convert again as {KINDS[other].lower()}"
         body.append(
             f'<form method="post" action="/reconvert?t={t}">'
