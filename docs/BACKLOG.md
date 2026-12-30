@@ -656,6 +656,58 @@ Every item must leave `uv run ruff check .`, `uv run ruff format --check .` and
     - The lint guard is in place. No new dependency (ruff is already a dev dependency).
     Done (D54): see DECISIONS. CI is green on `ubuntu-latest` 3.11 and `windows-latest` 3.14. Follow-up:
     none known; the owner should try the PowerShell block in `docs/quickstart-roe.md` on their machine.
+53. `todo` **Prose guides, offline: read a strategy outline ("Parameters:" lists) and merge it onto a table spec.**
+    (Added 2026-12-30.) The PM re-checked the remaining public algo sources:
+    - `wex-dynamic-algorithms`: the cached page is a JS shell whose FIX tables load later (0 tag
+      numbers in the text), so it is not fixable offline. Leave it.
+    - `cqg-algo-engine-support`: an index page.
+    The real gap left is **prose guides**. Today they need live extraction, which sends text to
+    Anthropic, so a desk under NDA cannot use it. But the public SaxoTraderPRO guide
+    (`saxotraderpro-algoguide`, 12 pages) is regular. The PM's probe with `pypdf`:
+    - pages 2-12 hold one strategy each;
+    - the strategy name is the first line after the running header ("Dark", "Iceberg", "TWAP (time
+      weighted average price)", and so on);
+    - each page has exactly one `Parameters:` block of `- Name (mandatory|optional ...)` bullets;
+    - enum values follow as `o Low:` / `o Medium:` sub-bullets;
+    - and 11 of the 20 strategies in Saxo's table spec carry the same names.
+    That is the half of a spec that the tables lack: which parameters are mandatory, labels, and
+    descriptions. It needs no model.
+    Do this:
+    - Add `concord.outline.read_outline(pages, source_id) -> AlgoSpec`:
+      - **Strategy:** a heading line followed (on the same page) by a `Parameters:` line. The name is
+        the heading text.
+      - **Parameter:** a bullet (`-`, `•`, `–`) under `Parameters:` matching `Name (mandatory|required|
+        optional[, note])`. `required` is true for mandatory/required. A bullet with no marker gets
+        `required=False` plus a review item.
+      - **Enum labels:** sub-bullets (`o`, `◦`, indented `-`) of the form `Label:` or `Label -` under a
+        parameter. Set label only, with `wire_value=None` (26c: no invented wire values).
+      - Every strategy, parameter and enum gets a `Citation` (page plus the verbatim line).
+      - Parameters have no `fix_tag` and type `String`, and each gets one review item, "tag and type
+        come from a table spec": the outline is meant to be merged.
+    - Diagnosis (item 44): when the verdict would be `looks_like_prose` and `read_outline` finds 2 or
+      more strategies, the verdict is `outline`. The message says "Found N strategies and their
+      parameters in prose. Tags and wire values need the broker's tag table: merge with it (`concord
+      merge`) or add it to the same upload."
+    - Merge: `concord merge TABLE_SPEC OUTLINE_SPEC` (existing, offline name matching, D52 without
+      `--suggest`) must carry `required`, descriptions and enum labels onto matched parameters. Enum
+      labels match by the label text against the table's enum descriptions. Fix whatever the existing
+      matcher misses for names like "TWAP (time weighted average price)" versus `TWAP`: strip
+      parentheticals and compare normalized forms. Do not weaken the matcher.
+    - App: an algo-mode upload of a table file plus a prose PDF runs tables on the table file, outline
+      on the prose, then merge, and shows the merge report. A single prose PDF shows the outline result
+      with the `outline` message.
+    Acceptance:
+    - A synthetic prose PDF (built like `tests/test_diagnose.py:prose_pdf`) with 3 strategies,
+      mandatory and optional bullets, a bullet with no marker, and one enum sub-list gives exactly
+      those facts, each cited to the right page and line, with no wire values and no tags.
+    - Merged onto a matching synthetic table spec: required flags and labels land, tags and types come
+      from the table, and unmatched outline facts become review items.
+    - Existing tests and the Saxo demo bytes are unchanged, unless the demo opts in.
+    - Local check (not a test): on `saxotraderpro-algoguide`, record in the DECISIONS entry:
+      - strategy and parameter counts (the PM expects 11 strategies);
+      - how many merge onto the Saxo table spec (`saxo-algo-order-fix-tags`) with no model call;
+      - and the D52 count for comparison (27 of 29 good with the model).
+    - No new dependency. Green on both CI legs.
 52. `done 2026-12-29` **Polish from 51: a tag removed in later FIX versions is a warning, not an error; single HTML upload; broker name.**
     (Added 2026-12-29.) Three follow-ups from D64, all of which a desk would hit on its first real use.
     (a) **A false error.** `concord doctor` (and `lint`) gives an *error* on the combined Deltix FIXatdl
