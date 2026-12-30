@@ -656,7 +656,17 @@ Every item must leave `uv run ruff check .`, `uv run ruff format --check .` and
     - The lint guard is in place. No new dependency (ruff is already a dev dependency).
     Done (D54): see DECISIONS. CI is green on `ubuntu-latest` 3.11 and `windows-latest` 3.14. Follow-up:
     none known; the owner should try the PowerShell block in `docs/quickstart-roe.md` on their machine.
-53. `todo` **Prose guides, offline: read a strategy outline ("Parameters:" lists) and merge it onto a table spec.**
+54. `todo` **Prose outline, part 2: enum labels, table-plus-prose upload in the app, and a better parameter match.**
+    (Added 2026-12-30 by the Worker, split from 53; D66 has the numbers.)
+    - Make `EnumValue.wire_value` optional (as D49 did for strategies): writers and lint skip a value with none; then
+      `read_outline` keeps `Low:`/`Medium:` sub-lists as labelled values, and merge matches them to the table's enum
+      descriptions.
+    - Parameter matching on the Saxo pair is 4 of 41. Find a safe rule (for example the table's description naming
+      the outline's name) without changing the D52 suggestion tests, or leave it to `--suggest`.
+    - App: algo mode with a table file plus a prose PDF runs tables on the table, outline on the prose, then merge,
+      and shows the merge report.
+    Acceptance: as 53's remaining bullets; no new dependency; green on both CI legs.
+53. `done 2026-12-30` (part 1; rest is 54) **Prose guides, offline: read a strategy outline ("Parameters:" lists) and merge it onto a table spec.**
     (Added 2026-12-30.) The PM re-checked the remaining public algo sources:
     - `wex-dynamic-algorithms`: the cached page is a JS shell whose FIX tables load later (0 tag
       numbers in the text), so it is not fixable offline. Leave it.

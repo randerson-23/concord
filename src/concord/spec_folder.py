@@ -8,18 +8,20 @@ and ``source.json`` into ``out``.
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from concord.combine import CombineResult, combine_specs
-from concord.decisions import write_outputs
+from concord.decisions import atomic_write, write_outputs
 from concord.diagnose import Diagnosis, diagnose
 from concord.diagnose import write as write_diagnosis
 from concord.extract import ReviewItem
 from concord.fixdict import dictionary_path, load_dictionary
 from concord.html import read_html
 from concord.ir import AlgoSpec
+from concord.outline import read_outline
 from concord.pdf import read_pdf
+from concord.site import write_site
 from concord.tables import extract_fields
 from concord.tables_spec import build_algo_spec
 
@@ -83,6 +85,9 @@ def spec_from_document(
             + "; ".join(typed)
         )
     pcount = sum(len(st.parameters) for st in algo.strategies)
+    outlined: tuple[AlgoSpec, list[ReviewItem]] | None = None
+    if not algo.strategies and not html:
+        outlined = read_outline(pages, source_id, title=title)
     diagnosis = diagnose(
         pages,
         report,
@@ -90,7 +95,13 @@ def spec_from_document(
         strategy_table=not any(i.reason == "no_identifier" for i in items),
         strategies=len(algo.strategies),
         parameters=pcount,
+        outline=len(outlined[0].strategies) if outlined else 0,
     )
+    if diagnosis.verdict == "outline" and outlined is not None:
+        # A prose guide of per-strategy pages: its outline is the result, to be merged (item 53).
+        algo, items = outlined[0], [*items, *outlined[1]]
+        count = sum(len(s.parameters) for s in algo.strategies)
+        diagnosis = replace(diagnosis, strategies=len(algo.strategies), parameters=count)
     return DocSpec(algo, items, diagnosis, notes)
 
 
@@ -108,7 +119,15 @@ def write_spec_folder(
     kind = "html" if _is_html(src) else "pdf"
     root = Path(out)
     root.mkdir(parents=True, exist_ok=True)
-    problem = write_outputs(root, algo)
+    if doc.diagnosis.verdict == "outline":
+        # no tags or wire values, so no FIXatdl or Orchestra yet: the spec and its pages only
+        atomic_write(
+            root / "spec.json", (algo.model_dump_json(indent=2, exclude_none=True) + "\n").encode()
+        )
+        write_site(algo, root / "site")
+        problem = None
+    else:
+        problem = write_outputs(root, algo)
     if problem:
         detail = f"orchestra.xml not written: {problem}"
         items.append(ReviewItem(None, "AlgoSpec", "orchestra_conflict", detail))

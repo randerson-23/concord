@@ -53,6 +53,7 @@ VERDICTS = {
     "ok": "",
     "looks_like_roe": "Looks like rules of engagement",
     "looks_like_prose": "Looks like a prose guide",
+    "outline": "Strategy outline read (needs the tag table)",
     "nothing_found": "Nothing recognisable found",
 }
 COOKIE = "concord_token"

@@ -6,11 +6,12 @@
 
 ## Last run
 
-**2026-12-29 (daily firing) — polish from 51 (backlog 52, D65).** Worker removed a false alarm: a tag a broker uses that
-older FIX defines but current FIX dropped (Deltix's tag 76) is now a warning, not an error, so `concord doctor` gives the
-combined Deltix FIXatdl 0 errors. Deprecated tags warn too (the Saxo demo lint now lists 17 such warnings, still 0
-errors). In `concord app`, one HTML page now converts like several files do, anything else gets a clear refusal, and an
-optional broker name names the spec and its folder. No new dependency.
+**2026-12-30 (daily firing) — read a prose guide offline (backlog 53 part 1, D66).** Worker taught the converter to read
+the per-strategy pages of a prose guide without a model: strategy names, parameters, which are mandatory, and the notes,
+each cited to its page and line. On the public SaxoTraderPRO guide it finds 11 strategies and 41 parameters, and a PDF like
+that is now reported as an "outline" that needs the broker's tag table. Merged onto Saxo's table spec all 11 strategies
+match, but only 4 parameters do, so the rest (enum labels, a better parameter match, the app upload) is the next item.
+No new dependency.
 
 ## Needs owner
 
