@@ -21,9 +21,10 @@ ROE_MIN_FIELDS = (
 )
 PROSE_MAX_TABLES = 3  # a prose guide has fewer tables than this...
 PROSE_MIN_PAGES = 2  # ...and at least this many pages...
+OUTLINE_MIN_STRATEGIES = 2  # a prose guide with this many outline pages reads as an outline
 PROSE_MIN_CHARS = 1500  # ...with more than this many characters of text each
 
-Verdict = Literal["ok", "looks_like_roe", "looks_like_prose", "nothing_found"]
+Verdict = Literal["ok", "looks_like_roe", "looks_like_prose", "outline", "nothing_found"]
 
 
 @dataclass(frozen=True)
@@ -37,6 +38,7 @@ class Diagnosis:
     parameters: int
     text_chars: int
     verdict: Verdict
+    outline: int = 0  # strategies read from a prose guide's per-strategy pages (item 53)
 
     def to_dict(self) -> dict[str, object]:
         return asdict(self)
@@ -53,6 +55,7 @@ def diagnose(
     strategy_table: bool = False,
     strategies: int = 0,
     parameters: int = 0,
+    outline: int = 0,
 ) -> Diagnosis:
     text_rich = sum(1 for p in pages if len(p.text) > PROSE_MIN_CHARS)
     fields = len(report.facts)
@@ -62,7 +65,11 @@ def diagnose(
     elif mode == "algo" and fields >= ROE_MIN_FIELDS:
         verdict = "looks_like_roe"
     elif report.tables < PROSE_MAX_TABLES and text_rich >= PROSE_MIN_PAGES:
-        verdict = "looks_like_prose"
+        verdict = (
+            "outline"
+            if mode == "algo" and outline >= OUTLINE_MIN_STRATEGIES
+            else "looks_like_prose"
+        )
     else:
         verdict = "nothing_found"
     return Diagnosis(
@@ -75,6 +82,7 @@ def diagnose(
         parameters,
         sum(len(p.text) for p in pages),
         verdict,
+        outline if verdict == "outline" else 0,
     )
 
 
@@ -84,6 +92,12 @@ def message(d: Diagnosis) -> str:
         if d.mode == "algo":
             return f"Found {d.strategies} strategies and {d.parameters} parameters."
         return f"Found {d.fields} FIX fields in {d.tables} tables."
+    if d.verdict == "outline":
+        return (
+            f"Found {d.strategies} strategies and their parameters in prose. Tags and wire values "
+            "need the broker's tag table: merge with it (`concord merge`) or add it to the same "
+            "upload."
+        )
     if d.verdict == "looks_like_roe":
         return (
             f"No strategy table found. This PDF has {d.fields} FIX fields in {d.tables} tables, so "

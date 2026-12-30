@@ -207,6 +207,10 @@ def fill_parameter(bp, ep, ploc, disagree, filled, unmatched_enum=lambda loc, en
     differs goes to ``disagree``; BASE is kept.
     """
     touched = False
+    if ep.required and not bp.required:  # a guide's "mandatory" only raises, never lowers
+        bp.required = True
+        filled(ploc, "required", True)
+        touched = True
     for attr in ("description", "min_value", "max_value", "fix_tag"):
         bv, ev = getattr(bp, attr), getattr(ep, attr)
         if ev is None or ev == bv:

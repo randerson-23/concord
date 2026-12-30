@@ -975,3 +975,31 @@ button shows only when a `source.pdf` was saved. An optional "Broker or spec nam
 the folder slug; without it the first file's stem is used (so a combined result is now `<first-stem>-<n>`, no longer
 `combined-<n>`). **Local check (2026-12-29):** the 12 Deltix pages combine as in D64, and `concord doctor` on the
 combined FIXatdl gives 0 errors and 1 warning, `removed_in_later_version` for tag 76. No new dependency.
+
+## D66 · 2026-12-30 · Read a prose guide's strategy outlines offline (first part of item 53)
+
+`concord.outline.read_outline(pages, source_id)` returns an `AlgoSpec` and review items, no model. **Strategy:** a page
+whose first line after the running header (the first line most pages share) is followed on the same page by a
+`Parameters:` line; the name and label are that heading, cited to its page and verbatim line. **Parameter:** a `-`, bullet
+or en-dash bullet under `Parameters:`. `(mandatory)` and `(required)` make `required` true; `(optional)` and
+`(recommended)` leave it false; a bullet with no such marker (for example `Duration (DO, GTD or GTC)`) is read as not
+required, keeps the parenthesis as its description, and gets an `outline_no_marker` review item. Prose after an `o` bullet
+or a `Label:` line (up to the next `-` bullet, at most 600 characters) is the description; sidebars that follow a plain
+bullet are left out. Type is `String`, there is no tag and no wire value, and each parameter gets an `outline_needs_table`
+item. **Enum labels are not read as `EnumValue`s:** an `EnumValue` needs a wire value and inventing one is forbidden, so a
+`Low:`/`Medium:` list stays in the parameter's description; making `EnumValue.wire_value` optional (as D49 did for
+strategies) is left as a follow-up. **Diagnosis:** `Diagnosis.outline` and verdict `outline` when the document would be
+`looks_like_prose` and the reader finds 2 or more strategies (`OUTLINE_MIN_STRATEGIES`); `spec_from_document` then returns
+the outline spec, so `concord tables --to spec` and the app's single-PDF upload give it, with the message "Found N
+strategies and their parameters in prose. Tags and wire values need the broker's tag table: merge with it (`concord
+merge`) or add it to the same upload." That folder has `spec.json`, `site/` and `review.json` but no FIXatdl or Orchestra
+(no wire values to write). **Merge:** `fill_parameter` now sets `required` true when EXTRA says so and BASE does not (a
+guide's "mandatory" only raises; the report lists it as filled). The strategy matcher already handled
+"TWAP (time weighted average price)" against `TWAP` (D52 forms), and the parameter matcher is unchanged: a partial-name
+tier was tried and dropped because it changed the D52 suggestion tests. **Local check (2026-12-30), `saxotraderpro-algoguide`
+against `saxo-algo-order-fix-tags`:** the outline gives 11 strategies and 41 parameters; merged onto the Saxo table spec
+with no model call, all 11 strategies match (by name or abbreviation) but only 4 parameters do (`IWouldPrice`, by name), 37
+outline parameters are unmatched, and the 4 matched ones disagree on description (the table's is kept). Parameter names
+differ between the guide and the table ("Limit Price" and "Duration" are standard tags the table does not list as
+parameters; "Max Participation Rate" is `ParticipationRate`), so the offline gain is small at parameter level; the model
+pairing of D52 reached 27 of 29. No new dependency. The Saxo demo output is unchanged.
