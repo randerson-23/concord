@@ -154,3 +154,179 @@ def test_merged_onto_a_table_spec_required_lands_and_the_table_keeps_tags(tmp_pa
     assert "Strategy[@name='Liquidity Seeking']" in unmatched
     assert "Strategy[@name='Dark']/Parameter[@name='Display Size']" in unmatched
     assert any("required" in e.message for e in result.report.entries if e.kind == "filled")
+
+
+# ---- item 54: deterministic parameter rules, and a tag table plus a prose guide
+
+
+def _p(name: str, tag: int, description: str | None = None, required: bool = False) -> Parameter:
+    return Parameter(
+        name=name, type=ParamType.STRING, fix_tag=tag, description=description, required=required
+    )
+
+
+def _outline_param(name: str, required: bool = False) -> Parameter:
+    return Parameter(name=name, type=ParamType.STRING, required=required)
+
+
+def rules_pair() -> tuple[AlgoSpec, AlgoSpec]:
+    base = AlgoSpec(
+        strategies=[
+            Strategy(
+                name="VWAP",
+                wire_value="V",
+                parameters=[
+                    _p("AlgoStartTime", 12103),
+                    _p("AlgoEndTime", 12104),
+                    _p("ParticipationRate", 12105),
+                    _p("AlgoInOpen", 12106),
+                    _p("AlgoInClose", 12107),
+                    _p("TargetStrategyParameters", 848, "Expresses urgency with which to execute"),
+                    _p("MaxFloor", 111, "Maximum quantity to be shown"),
+                ],
+            )
+        ],
+        sources=[SourceDocument(id="t", title="t", kind="html")],
+    )
+    names = [
+        ("Start / End Time", True),
+        ("Max Participation Rate", False),
+        ("In Open / In Close Auction", False),
+        ("Urgency", True),
+        ("Display Quantity", False),
+        ("Limit Price", True),
+    ]
+    extra = AlgoSpec(
+        strategies=[
+            Strategy(name="VWAP", parameters=[_outline_param(n, r) for n, r in names]),
+        ],
+        sources=[SourceDocument(id="g", title="g", kind="pdf")],
+    )
+    return base, extra
+
+
+def test_the_parameter_rules_are_off_unless_asked() -> None:
+    base, extra = rules_pair()
+    off = merge_specs(base, extra)
+    assert [
+        e for e in off.report.entries if e.kind == "matched" and "Parameter" in e.location
+    ] == []
+
+
+def test_the_parameter_rules_match_only_what_is_unique() -> None:
+    base, extra = rules_pair()
+    result = merge_specs(base, extra, rules=True)
+    matched = {
+        e.location.split("'")[3]: e.message
+        for e in result.report.entries
+        if e.kind == "matched" and "Parameter" in e.location
+    }
+    assert set(matched) == {
+        "AlgoStartTime",
+        "AlgoEndTime",
+        "ParticipationRate",
+        "AlgoInOpen",
+        "AlgoInClose",
+        "TargetStrategyParameters",
+    }
+    assert "by composite name" in matched["AlgoStartTime"]
+    assert "by composite name" in matched["AlgoEndTime"]
+    assert "name words" in matched["ParticipationRate"]
+    assert "description names it" in matched["TargetStrategyParameters"]
+    vwap = result.spec.strategy("VWAP")
+    assert vwap.parameter("AlgoStartTime").required and vwap.parameter("AlgoEndTime").required
+    assert vwap.parameter("TargetStrategyParameters").required
+    assert not vwap.parameter("ParticipationRate").required
+    # a quantity "to be shown" is for the model; "Limit Price" has no table parameter
+    left = {r.location.split("'")[3] for r in result.review if r.reason == "merge_unmatched"}
+    assert {"Display Quantity", "Limit Price"} <= left
+    assert vwap.parameter("MaxFloor").fix_tag == 111  # tags stay the table's
+
+
+def test_two_table_parameters_that_fit_match_neither() -> None:
+    base, extra = rules_pair()
+    vwap = base.strategies[0]
+    vwap.parameters.append(_p("Rate", 12199))  # both fit "Max Participation Rate"
+    result = merge_specs(base, extra, rules=True)
+    names = {
+        e.location.split("'")[3]
+        for e in result.report.entries
+        if e.kind == "matched" and "Parameter" in e.location
+    }
+    assert "ParticipationRate" not in names and "Rate" not in names
+
+
+TABLE_PAGE = """<html><body><h1>Algo order FIX tags</h1><h2>General</h2>
+<table><tr><th>Tag No.</th><th>Tag Name</th><th>Supported values</th></tr>
+<tr><td>847</td><td>TargetStrategy</td><td>'1' = Dark '1001' = Liquidity Seeking</td></tr></table>
+<h2>Dark</h2>
+<table><tr><th>Tag No.</th><th>Tag Name</th><th>Supported values</th></tr>
+<tr><td>5001</td><td>AlgoStartTime</td><td>Time</td></tr>
+<tr><td>5002</td><td>AlgoEndTime</td><td>Time</td></tr></table>
+<h2>Liquidity Seeking</h2>
+<table><tr><th>Tag No.</th><th>Tag Name</th><th>Supported values</th></tr>
+<tr><td>5003</td><td>MaxRate</td><td>Percent</td></tr></table></body></html>"""
+
+
+def test_a_table_plus_a_guide_merge_offline(tmp_path: Path) -> None:
+    from concord.spec_folder import write_merged
+
+    table = tmp_path / "tags.html"
+    table.write_text(TABLE_PAGE, encoding="utf-8")
+    pdf = guide(tmp_path)
+    made = write_merged(table, pdf, "acme-tags", "acme-guide", tmp_path / "out")
+    spec = json.loads((tmp_path / "out" / "spec.json").read_text(encoding="utf-8"))
+    assert made.strategies == 2 and (tmp_path / "out" / "strategies.xml").is_file()
+    assert (tmp_path / "out" / "merge-report.html").is_file()
+    assert {s["id"] for s in spec["sources"]} == {"acme-tags", "acme-guide"}
+    assert "matched" in made.summary
+
+
+def test_the_app_merges_a_table_and_a_guide(tmp_path: Path) -> None:
+    from test_app_server import BOUNDARY, HOST, PORT, TOKEN, get
+
+    from concord.app_server import handle
+
+    disp = "Content-Disposition: form-data"
+
+    def body(parts: list[tuple[str, str | None, bytes]]) -> tuple[dict, bytes]:
+        out = b""
+        for name, filename, data in parts:
+            extra = f'; filename="{filename}"' if filename else ""
+            out += f'--{BOUNDARY}\r\n{disp}; name="{name}"{extra}\r\n\r\n'.encode() + data + b"\r\n"
+        out += f"--{BOUNDARY}--\r\n".encode()
+        return {**HOST, "content-type": f"multipart/form-data; boundary={BOUNDARY}"}, out
+
+    root = tmp_path / "app"
+    pdf = guide(tmp_path).read_bytes()
+    parts = [
+        ("file", "tags.html", TABLE_PAGE.encode()),
+        ("guide", "guide.pdf", pdf),
+        ("name", None, b"Acme Algos"),
+    ]
+    headers, data = body(parts)
+    status, hdrs, _ = handle(
+        "POST", f"/convert?t={TOKEN}", headers, data, root=root, token=TOKEN, port=PORT
+    )
+    assert status == 303 and hdrs["Location"] == f"/result/acme-algos-1?t={TOKEN}"
+    folder = root / "acme-algos-1"
+    assert (folder / "merge-report.html").is_file() and (folder / "strategies.xml").is_file()
+    page = get(root, f"/result/acme-algos-1?t={TOKEN}")[2].decode("utf-8")
+    assert "Open the merge report" in page
+    status, _, report = get(root, f"/out/acme-algos-1/merge-report.html?t={TOKEN}")
+    assert status == 200 and b"Merge report" in report
+    # a guide that is not a PDF, or two tables with one guide, is refused and writes nothing
+    for bad in (
+        [("file", "tags.html", TABLE_PAGE.encode()), ("guide", "g.txt", b"hello")],
+        [
+            ("file", "a.html", TABLE_PAGE.encode()),
+            ("file", "b.html", TABLE_PAGE.encode()),
+            ("guide", "g.pdf", pdf),
+        ],
+    ):
+        h, b = body(bad)
+        got = handle(
+            "POST", f"/convert?t={TOKEN}", h, b, root=tmp_path / "x", token=TOKEN, port=PORT
+        )
+        assert got[0] == 400
+    assert not (tmp_path / "x").exists()

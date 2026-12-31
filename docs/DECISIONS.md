@@ -1003,3 +1003,26 @@ outline parameters are unmatched, and the 4 matched ones disagree on description
 differ between the guide and the table ("Limit Price" and "Duration" are standard tags the table does not list as
 parameters; "Max Participation Rate" is `ParticipationRate`), so the offline gain is small at parameter level; the model
 pairing of D52 reached 27 of 29. No new dependency. The Saxo demo output is unchanged.
+
+## D67 · 2026-12-31 · Deterministic parameter rules for an outline, and a table-plus-guide upload (item 54, part)
+
+`merge_specs(base, extra, *, rules=False)`; with `rules` (CLI `concord merge --outline`, and the app's guide upload) a
+parameter that the exact tiers miss is matched, inside one matched strategy and only when unique, by: (1) a **composite
+name** split on `/`, `and/or`, `or`, the last word of the last part shared (`Start / End Time` gives `Start Time` and `End
+Time`), each part matched by rule 2, one outline parameter then filling both BASE parameters; (2) **name words**: the BASE
+name split on camel case, a leading `Algo` dropped, all of its words inside the outline name (`ParticipationRate` in `Max
+Participation Rate`); (3) **description names it**: the outline name as whole words in exactly one BASE description. Two
+candidates match neither; a BASE parameter is used once per strategy. Each match is a `matched` report entry that says
+how ("by composite name", "by name words", "by description names it"). With `rules` off the matcher is D50's exactly, so the
+D52 tests and the Saxo demo bytes do not change (checked). `spec_folder.write_merged(table, guide_pdf, ...)` runs tables,
+outline and merge and writes the usual folder (spec, FIXatdl, Orchestra, site, `review.json`) plus `merge-report.html`;
+`concord app` accepts one table file plus a `guide` PDF (and the optional broker name), shows the result with a link to the
+report, and refuses a non-PDF guide or more than one table with a guide (400, nothing written). The outline's own
+"needs a table" items are dropped once merged. **Local check (2026-12-31), `saxo-algo-order-fix-tags` plus
+`saxotraderpro-algoguide`, no model:** 11 of 11 strategies match; **18 of the 41 outline parameters match** (26 table
+parameters: Implementation Shortfall 5 names for 7, TWAP, VWAP and With Volume 4 names for 6 each, as the PM predicted),
+up from 4; 23 stay unmatched (`Limit Price`, `Duration`, `Display Quantity` and the Duration-like standard tags, left to
+`--suggest`); 1 `required` flag filled (the table already agreed on the others); 26 description disagreements (the table's
+is kept). `concord doctor` on the merged FIXatdl: 0 errors, 17 deprecation warnings. **Not done:** making
+`EnumValue.wire_value` optional so the urgency sub-list can label the table's enum values (an IR version bump); it is
+item 55. No new dependency.

@@ -337,6 +337,11 @@ def main(argv: list[str] | None = None) -> int:
     mg.add_argument("extra", help="spec that fills labels, descriptions and bounds")
     mg.add_argument("--out", required=True, help="folder for spec.json, review.json, report")
     mg.add_argument(
+        "--outline",
+        action="store_true",
+        help="EXTRA is a prose outline: also match parameters by name words and description",
+    )
+    mg.add_argument(
         "--suggest",
         action="store_true",
         help="ask a model to pair unmatched labels with BASE tags; a person confirms each",
@@ -453,7 +458,7 @@ def main(argv: list[str] | None = None) -> int:
         elif args.cmd == "merge":
             from concord.merge import merge_specs, render_report
 
-            result = merge_specs(_load(args.base), _load(args.extra))
+            result = merge_specs(_load(args.base), _load(args.extra), rules=args.outline)
             if args.suggest:
                 from concord.merge_suggest import suggest_pairs
 

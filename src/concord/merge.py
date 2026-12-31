@@ -10,6 +10,7 @@ a review item. Nothing is overwritten silently and EXTRA never adds a strategy: 
 from __future__ import annotations
 
 import html
+import re
 from dataclasses import dataclass, field
 
 from concord.extract import ReviewItem
@@ -127,8 +128,61 @@ def _match_parameter(base: Strategy, p: Parameter) -> Parameter | None:
     return names[0] if len(names) == 1 else None
 
 
-def merge_specs(base: AlgoSpec, extra: AlgoSpec) -> MergeResult:
-    """Merge ``extra`` into a copy of ``base``; see the module docstring for the rules."""
+_CAMEL = re.compile(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+|\d+")
+_COMPOSITE = re.compile(r"\s*(?:/|\band/or\b|\bor\b)\s*", re.IGNORECASE)
+
+
+def _words(text: str) -> list[str]:
+    return [w.lower() for w in re.findall(r"[A-Za-z0-9]+", text)]
+
+
+def _table_tokens(name: str) -> set[str]:
+    """A table name as lower-case words: camel case split, a leading ``Algo`` dropped."""
+    tokens = [t.lower() for t in _CAMEL.findall(name)]
+    return set(tokens[1:] if tokens[:1] == ["algo"] and len(tokens) > 1 else tokens)
+
+
+def _by_tokens(free: list[Parameter], words: set[str]) -> Parameter | None:
+    """The one table parameter whose name words all appear in ``words`` (none if two do)."""
+    hit = [b for b in free if (t := _table_tokens(b.name)) and t <= words]
+    return hit[0] if len(hit) == 1 else None
+
+
+def match_by_rules(base: Strategy, p: Parameter, taken: set[str]) -> list[tuple[Parameter, str]]:
+    """Deterministic matches of an outline parameter to BASE parameters of one strategy (D67).
+
+    After the exact tiers: a composite name (``Start / End Time``) matched part by part; the
+    table name's words inside the outline name; the outline name as whole words in the table's
+    description. Only a unique match counts, and a BASE parameter is used once.
+    """
+    free = [b for b in base.parameters if b.name not in taken]
+    parts = [x for x in _COMPOSITE.split(p.name) if x]
+    if len(parts) > 1:
+        tail = _words(parts[-1])[-1:]
+        found: list[tuple[Parameter, str]] = []
+        for part in parts:
+            words = _words(part)
+            if tail and words[-1:] != tail:
+                words += tail
+            hit = _by_tokens(free, set(words))
+            if hit is None or any(hit is f for f, _ in found):
+                return []
+            found.append((hit, "composite name"))
+        return found
+    hit = _by_tokens(free, set(_words(p.name)))
+    if hit is not None:
+        return [(hit, "name words")]
+    named = re.compile(r"\b" + r"\s+".join(map(re.escape, _words(p.name))) + r"\b", re.IGNORECASE)
+    hits = [b for b in free if b.description and _words(p.name) and named.search(b.description)]
+    return [(hits[0], "description names it")] if len(hits) == 1 else []
+
+
+def merge_specs(base: AlgoSpec, extra: AlgoSpec, *, rules: bool = False) -> MergeResult:
+    """Merge ``extra`` into a copy of ``base``; see the module docstring for the rules.
+
+    ``rules`` adds the deterministic parameter matching of ``match_by_rules`` (for an outline
+    EXTRA, item 54); off, the matcher is exactly D50's.
+    """
     for src in extra.sources:
         have = next((s for s in base.sources if s.id == src.id), None)
         if have is not None and have != src:
@@ -168,7 +222,7 @@ def merge_specs(base: AlgoSpec, extra: AlgoSpec) -> MergeResult:
                 disagree(loc, attr, bv, ev, b.citations, e.citations)
         if touched:
             b.citations = _add(b.citations, e.citations)
-        _merge_parameters(b, e, loc, review, report, disagree, filled, leftovers)
+        _merge_parameters(b, e, loc, review, report, disagree, filled, leftovers, rules)
     for e in unmatched:
         loc = f"Strategy[@name='{e.name}']"
         detail = "EXTRA strategy has no match in BASE; not added"
@@ -177,10 +231,22 @@ def merge_specs(base: AlgoSpec, extra: AlgoSpec) -> MergeResult:
     return MergeResult(merged, review, report, leftovers)
 
 
-def _merge_parameters(b, e, sloc, review, report, disagree, filled, leftovers) -> None:
+def _merge_parameters(b, e, sloc, review, report, disagree, filled, leftovers, rules=False) -> None:
+    taken: set[str] = set()
     for ep in e.parameters:
         loc = f"{sloc}/Parameter[@name='{ep.name}']"
         bp = _match_parameter(b, ep)
+        if bp is None and rules:
+            found = match_by_rules(b, ep, taken)
+            for fp, how in found:
+                ploc = f"{sloc}/Parameter[@name='{fp.name}']"
+                taken.add(fp.name)
+                report.entries.append(Entry("matched", ploc, f"EXTRA {ep.name!r} matched by {how}"))
+                fill_parameter(fp, ep, ploc, disagree, filled)
+            if found:
+                continue
+        if bp is not None:
+            taken.add(bp.name)
         if bp is None:
             detail = "EXTRA parameter has no match in the BASE strategy; not added"
             review.append(ReviewItem(None, loc, "merge_unmatched", detail, _quotes(ep.citations)))

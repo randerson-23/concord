@@ -656,13 +656,45 @@ Every item must leave `uv run ruff check .`, `uv run ruff format --check .` and
     - The lint guard is in place. No new dependency (ruff is already a dev dependency).
     Done (D54): see DECISIONS. CI is green on `ubuntu-latest` 3.11 and `windows-latest` 3.14. Follow-up:
     none known; the owner should try the PowerShell block in `docs/quickstart-roe.md` on their machine.
-54. `todo` **Prose outline, part 2: enum labels, table-plus-prose upload in the app, and a better parameter match.**
+55. `todo` **Prose outline, part 3: enum labels (optional `EnumValue.wire_value`, IR version bump).**
+    (Added 2026-12-31 by the Worker, split from 54; D67 has the numbers.) Make `EnumValue.wire_value` optional (as D49
+    did for strategies; bump `IR_VERSION` and add a DECISIONS entry, since it changes a field's meaning). Writers and
+    lint skip a value with none. Then `read_outline` keeps the `Low:`/`Medium:` sub-lists as labelled values (today
+    they stay in the parameter's description), and merge matches them, case-insensitively, to the table's enum values
+    (Saxo's `848` has LOW, MEDIUM, HIGH in its description). Acceptance: the synthetic guide's enum sub-list gives
+    labelled values with no wire value; merged, the table's values get the labels; a spec with a value lacking a wire
+    value still writes FIXatdl and Orchestra without it; no new dependency; green on both CI legs.
+54. `done 2026-12-31` (rules and app upload; enum labels are 55) **Prose outline, part 2: enum labels, table-plus-prose upload in the app, and a better parameter match.**
     (Added 2026-12-30 by the Worker, split from 53; D66 has the numbers.)
-    - Make `EnumValue.wire_value` optional (as D49 did for strategies): writers and lint skip a value with none; then
+    - Make `EnumValue.wire_value` optional (as D49 did for strategies). That changes a field's meaning, so bump
+      `IR_VERSION` and add a DECISIONS entry (CLAUDE.md conventions). Writers and lint skip a value with none; then
       `read_outline` keeps `Low:`/`Medium:` sub-lists as labelled values, and merge matches them to the table's enum
       descriptions.
-    - Parameter matching on the Saxo pair is 4 of 41. Find a safe rule (for example the table's description naming
-      the outline's name) without changing the D52 suggestion tests, or leave it to `--suggest`.
+    - Parameter matching on the Saxo pair is 4 of 41. **PM analysis 2026-12-31** (outline vs
+      `saxo-algo-order-fix-tags` table spec, per matched strategy) found four kinds of miss, and three
+      have a safe deterministic rule. Apply the rules in this order, only within one matched strategy,
+      and only when the match is unique. Record `matched_by` on each match in the merge report:
+      1. **Normalized equal:** lowercase, letters only. `I Would Price` = `IWouldPrice`. (Probably
+         already one of the 4.)
+      2. **Composite name:** split the outline name on ` / `, ` and/or `, ` or `, then share the
+         trailing words, so `Start / End Time` gives `Start Time` + `End Time`, and `In Open / In Close
+         Auction` gives `In Open Auction` + `In Close Auction`. Match each part by rule 3. One outline
+         parameter then fills two table parameters (`AlgoStartTime` 12103 + `AlgoEndTime` 12104;
+         `AlgoInOpen` 12106 + `AlgoInClose` 12107). Both get the required flag and the citation.
+      3. **Token subset:** split the table name on camel case, drop a leading `Algo`, and match when
+         those tokens are a subset of the outline's tokens. So `ParticipationRate` matches `Max
+         Participation Rate`. If two table parameters would match, match neither.
+      4. **Description names it:** the table parameter's description contains the outline name as
+         whole words. So `Urgency` matches `848 TargetStrategyParameters` ("Expresses urgency with
+         which order is to be executed 'LOW', 'MEDIUM', 'HIGH'"). The urgency sub-list (Low, Medium,
+         High) then labels 848's enum values LOW, MEDIUM and HIGH, case-insensitively.
+      Leave to `--suggest` (not deterministic): `Display Quantity` vs `MaxFloor` 111, whose
+      description says "quantity ... to be shown". `Limit Price` and `Duration` have no table
+      parameter in any Saxo strategy (they are Price 44 and TimeInForce 59, which the table lists
+      only as order fields), so they stay review items. That is correct, not a miss.
+      Expected on Saxo: about 18 of the 41 outline parameters match (Implementation Shortfall 5 names
+      covering 7 table params, TWAP/VWAP/With Volume 4 each, Liquidity Seeking 1). Record the real
+      number. The D52 suggestion tests must not change.
     - App: algo mode with a table file plus a prose PDF runs tables on the table, outline on the prose, then merge,
       and shows the merge report.
     Acceptance: as 53's remaining bullets; no new dependency; green on both CI legs.
