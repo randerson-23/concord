@@ -223,3 +223,55 @@ def combine_documents(
         for sid, path, doc in docs
     ]
     return write_combined(result, out, files)
+
+
+@dataclass
+class MergedFolder:
+    out: Path
+    strategies: int
+    parameters: int
+    summary: str  # the merge report's counts
+    review: list[ReviewItem]
+    notes: list[str] = field(default_factory=list)
+
+
+def write_merged(
+    table_source: str | Path,
+    guide_source: str | Path,
+    table_id: str,
+    guide_id: str,
+    out: str | Path,
+    *,
+    fix_version: str = "latest",
+    dict_dir: str | Path | None = None,
+) -> MergedFolder:
+    """A broker's tag table plus its prose guide: tables, outline, then merge (item 54, D67).
+
+    The table is the authority on tags, types and wire values; the guide adds which parameters
+    are mandatory and its notes. Everything is offline.
+    """
+    from concord.merge import merge_specs, render_report
+
+    table = spec_from_document(table_source, table_id, fix_version=fix_version, dict_dir=dict_dir)
+    if not table.spec.strategies:
+        raise ValueError(f"{Path(table_source).name}: no strategies found in the tag table")
+    pages = read_pdf(guide_source)
+    guide, guide_review = read_outline(pages, guide_id)
+    if not guide.strategies:
+        raise ValueError(f"{Path(guide_source).name}: no strategy outline found in the guide")
+    result = merge_specs(table.spec, guide, rules=True)
+    root = Path(out)
+    root.mkdir(parents=True, exist_ok=True)
+    items = [*table.review, *result.review]
+    problem = write_outputs(root, result.spec)
+    if problem:
+        items.append(ReviewItem(None, "AlgoSpec", "orchestra_conflict", problem))
+    (root / "review.json").write_text(
+        json.dumps([i.to_dict() for i in items], indent=2) + "\n", encoding="utf-8", newline="\n"
+    )
+    (root / "merge-report.html").write_text(render_report(result), encoding="utf-8", newline="\n")
+    del guide_review  # its "needs a table" items are answered by the merge
+    count = sum(len(s.parameters) for s in result.spec.strategies)
+    return MergedFolder(
+        root, len(result.spec.strategies), count, result.report.summary(), items, table.notes
+    )

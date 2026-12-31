@@ -39,7 +39,7 @@ from concord.fixatdl import FixatdlError, read_fixatdl
 from concord.fixdict import dictionary_path
 from concord.roe_kit import no_network, run_kit
 from concord.site import STYLE_CSS, slugify
-from concord.spec_folder import combine_documents, write_spec_folder
+from concord.spec_folder import combine_documents, write_merged, write_spec_folder
 
 MAX_UPLOAD = 50 * 1024 * 1024
 KINDS = {
@@ -126,6 +126,8 @@ def _index(root: Path, token: str) -> Response:
         f'<form method="post" action="/convert?t={t}" enctype="multipart/form-data">'
         '<p><input type="file" name="file" accept=".pdf,application/pdf,.html,.htm,text/html" '
         "multiple required></p>"
+        "<p><label>Prose guide (PDF), to merge onto the tag table above: "
+        '<input type="file" name="guide" accept=".pdf,application/pdf"></label></p>'
         '<p><label>Broker or spec name (optional): <input type="text" name="name"></label></p>'
         "<p><label>FIXatdl file, only to check it against the PDF: "
         '<input type="file" name="atdl" accept=".xml,application/xml,text/xml"></label></p>'
@@ -279,6 +281,49 @@ def _combine(root: Path, token: str, files: list[tuple[str, bytes]], broker: str
 _HTML_START = re.compile(rb"\s*(<!doctype\s+html|<html)", re.IGNORECASE)
 
 
+def _merge_guide(
+    root: Path, token: str, table: tuple[str, bytes], guide: tuple[str, bytes], broker: str
+) -> Response:
+    """A tag table plus a prose guide (PDF): merge them, offline (item 54, D67)."""
+    kinds = (_upload_kind(*table), _upload_kind(*guide))
+    if kinds[1] != "pdf":
+        return _text(400, f"guide: {guide[0]!r} is not a PDF")
+    label = broker or Path(table[0]).stem
+    slug = slugify(label) or "document"
+    folder = _new_folder(root, slug)
+    try:
+        saved = folder / f"source-1.{kinds[0]}"
+        saved.write_bytes(table[1])
+        (folder / "guide.pdf").write_bytes(guide[1])
+        with no_network():
+            made = write_merged(saved, folder / "guide.pdf", slug, f"{slug}-guide", folder)
+    except Exception as exc:  # shown to the person, without a traceback; the server keeps serving
+        shutil.rmtree(folder, ignore_errors=True)
+        page = _shell(
+            "The conversion failed",
+            f"<p>{escape(table[0])} and {escape(guide[0])}: "
+            f"<code>{escape(type(exc).__name__)}: {escape(str(exc))}</code></p>"
+            f'<p><a href="/?t={quote(token)}">Back</a></p>',
+        )
+        return _html(500, page)
+    write_diagnosis(
+        folder / "diagnosis.json",
+        Diagnosis("algo", 0, 0, 0, True, made.strategies, made.parameters, 0, "ok"),
+    )
+    summary = f"{made.strategies} strategies, {made.parameters} parameters; merge: {made.summary}"
+    meta = {
+        "name": f"{table[0]} + {guide[0]}",
+        "kind": "algo",
+        "summary": summary,
+        "verdict": "ok",
+        "report": "merge-report.html",
+    }
+    (folder / "meta.json").write_text(
+        json.dumps(meta, indent=2) + "\n", encoding="utf-8", newline="\n"
+    )
+    return 303, {"Location": f"/result/{folder.name}?t={quote(token)}", "Content-Length": "0"}, b""
+
+
 def _upload_kind(name: str, data: bytes) -> str:
     """'pdf' or 'html', by what the file starts with (never its name), else a refusal."""
     if data.startswith(b"%PDF-"):
@@ -304,6 +349,14 @@ def _convert(root: Path, token: str, headers: Mapping[str, str], body: bytes) ->
     except ValueError as exc:
         return _text(400, str(exc))
     broker = next((d.decode("utf-8", "replace").strip() for n, _, d in parts if n == "name"), "")
+    guides = [(_safe_name(f), d) for n, f, d in parts if n == "guide" and d]
+    if guides:
+        if len(uploads) != 1 or len(guides) != 1:
+            return _text(400, "guide: give one tag table (file) and one prose guide (guide)")
+        try:
+            return _merge_guide(root, token, uploads[0], guides[0], broker)
+        except ValueError as exc:
+            return _text(400, str(exc))
     if len(uploads) > 1:
         return _combine(root, token, uploads, broker)
     try:
@@ -509,6 +562,9 @@ def _result(root: Path, token: str, folder: str) -> Response:
     body = [f"<p>{shown} as <strong>{mode}</strong>: {escape(message(diagnosis))}</p>"]
     pages_link = f"/out/{escape(folder)}/site/index.html?t={t}"
     body.append(f'<p><a href="{pages_link}">Open the converted pages</a></p>')
+    if meta.get("report"):
+        report = f"/out/{escape(folder)}/{escape(str(meta['report']))}?t={t}"
+        body.append(f'<p><a href="{report}">Open the merge report</a></p>')
     files = _combine_rows(base)
     if files:
         body.append(files)

@@ -6,12 +6,12 @@
 
 ## Last run
 
-**2026-12-30 (daily firing) — read a prose guide offline (backlog 53 part 1, D66).** Worker taught the converter to read
-the per-strategy pages of a prose guide without a model: strategy names, parameters, which are mandatory, and the notes,
-each cited to its page and line. On the public SaxoTraderPRO guide it finds 11 strategies and 41 parameters, and a PDF like
-that is now reported as an "outline" that needs the broker's tag table. Merged onto Saxo's table spec all 11 strategies
-match, but only 4 parameters do, so the rest (enum labels, a better parameter match, the app upload) is the next item.
-No new dependency.
+**2026-12-31 (daily firing) — match a prose guide to its tag table (backlog 54, D67).** Worker added deterministic
+parameter matching for a prose outline (shared "Start / End Time" names, name words, and descriptions that name the
+parameter, only when the match is unique) and a `concord app` upload that takes a tag table plus a prose guide PDF and
+merges them offline, with a merge report. On the public Saxo pair, 18 of the guide's 41 parameters now match the table (up
+from 4) with no model; the rest are left for the model pairing. Enum labels are the next item (an IR change). No new
+dependency.
 
 ## Needs owner
 
