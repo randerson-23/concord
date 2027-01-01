@@ -298,6 +298,26 @@ def fill_parameter(bp, ep, ploc, disagree, filled, unmatched_enum=lambda loc, en
             filled(eloc, "label", ev_enum.label)
         elif ev_enum.label and be.label != ev_enum.label:
             disagree(eloc, "label", be.label, ev_enum.label, be.citations, ev_enum.citations)
+    for lab in ep.enum_labels or []:
+        eloc = f"{ploc}/EnumValue[@label='{lab.label}']"
+        hit = [
+            e
+            for e in bp.enum_values
+            if _norm(lab.label) in (_norm(e.wire_value), _norm(e.label or ""))
+        ]
+        if len(hit) != 1:
+            unmatched_enum(
+                eloc, EnumValue(wire_value=lab.label, label=lab.label, citations=lab.citations)
+            )
+            continue
+        be = hit[0]
+        if be.label is None or _norm(be.label) == _norm(be.wire_value):  # only the literal so far
+            be.label = lab.label
+            filled(eloc, "label", lab.label)
+        if lab.description and be.description is None:
+            be.description = lab.description
+            filled(eloc, "description", lab.description)
+        be.citations = _add(be.citations, lab.citations)
     if touched:
         bp.citations = _add(bp.citations, ep.citations)
 

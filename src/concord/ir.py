@@ -159,6 +159,14 @@ class EnumValue(_Cited):
     description: str | None = None
 
 
+class EnumLabel(_Cited):
+    """A named choice a guide describes without stating its wire value (for example a prose
+    ``Low:`` / ``Medium:`` list). Not a value Concord can write; merge attaches it to a value."""
+
+    label: str
+    description: str | None = None
+
+
 class Parameter(_Cited):
     """A single algo parameter, typically carried in its own FIX tag."""
 
@@ -170,6 +178,10 @@ class Parameter(_Cited):
     required: bool = False
     description: str | None = None
     enum_values: list[EnumValue] = Field(default_factory=list)
+    enum_labels: list[EnumLabel] | None = Field(
+        default=None,
+        description="Choices a prose source names but gives no wire value for; never written.",
+    )
 
     min_value: str | None = None
     max_value: str | None = None

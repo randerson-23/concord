@@ -1026,3 +1026,22 @@ up from 4; 23 stay unmatched (`Limit Price`, `Duration`, `Display Quantity` and 
 is kept). `concord doctor` on the merged FIXatdl: 0 errors, 17 deprecation warnings. **Not done:** making
 `EnumValue.wire_value` optional so the urgency sub-list can label the table's enum values (an IR version bump); it is
 item 55. No new dependency.
+
+## D68 · 2026-01-01 · Enum labels from a prose guide: a separate list, not an optional wire value (item 55)
+
+Item 55 proposed making `EnumValue.wire_value` optional with an `IR_VERSION` bump. That touches about 20 places (writers,
+lint, diff, verify, review, the FIXatdl reader, the MCP tools) and every one would need a guard against a value with no wire
+value. Instead the IR gets a new optional field, `Parameter.enum_labels: list[EnumLabel] | None` (default `None`, so it is
+left out of `spec.json` and no existing output changes), where `EnumLabel` has `label`, `description` and citations. A
+field added leaves `IR_VERSION` alone (CLAUDE.md: add fields freely); no value without a wire value can reach a writer, so
+the "writers skip it" work is not needed. If a later source gives labelled values that must live among the real ones, revisit.
+`read_outline` now reads a `Label:` or `o Label:` line under a parameter, and the text after it up to the next label, as an
+`EnumLabel` cited to its page and verbatim line; prose before the first label stays the parameter's description. **Merge**
+(`fill_parameter`, any merge): each guide label is matched, ignoring case and punctuation, to exactly one of the table
+parameter's enum values by wire value or label. A table label that is only the literal (`LOW` for wire value `LOW`) becomes the
+guide's (`Low`); a real label (`Aggressive`) is never replaced; a missing description is filled; the guide's citation is added;
+the changes are `filled` report entries. A label with no or several matches is a `merge_unmatched` review item at
+`.../EnumValue[@label='X']`. **Local check (2026-01-01), the Saxo pair:** the only guide page with a sub-list is Liquidity
+Seeking's `Urgency`; its three labels (Low, Medium, High) land on `848`'s LOW, MEDIUM, HIGH with their descriptions (7 fills
+in all, up from 1); the merged FIXatdl has 0 errors and 17 deprecation warnings; the Saxo demo bytes are unchanged. No new
+dependency.

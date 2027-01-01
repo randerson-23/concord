@@ -13,7 +13,7 @@ import re
 from collections import Counter
 
 from concord.extract import ReviewItem
-from concord.ir import AlgoSpec, Citation, Parameter, ParamType, SourceDocument, Strategy
+from concord.ir import AlgoSpec, Citation, EnumLabel, Parameter, ParamType, SourceDocument, Strategy
 from concord.pdf import Page
 
 _PARAMETERS = re.compile(r"^\s*Parameters\s*:\s*$", re.IGNORECASE)
@@ -51,7 +51,26 @@ def _parameter(page: int, source_id: str, line: str, prose: list[str]) -> tuple[
         paren = _TAIL_PAREN.search(text)
         name = _clean(text[: paren.start()]) if paren else _clean(text)
         note = f"({paren.group(1)})" if paren else None
-    parts = [p for p in (note, _clean(" ".join(prose))) if p]
+    labels: list[EnumLabel] = []
+    lead: list[str] = []  # prose before the first label belongs to the parameter itself
+    texts: list[list[str]] = []
+    for raw in prose:
+        found = _LABEL.match(raw)
+        if found is not None and (found.group(2) == "" or _SUB.match(raw)):
+            labels.append(
+                EnumLabel(
+                    label=found.group(1).strip(),
+                    citations=[Citation(source_id=source_id, page=page, quote=_clean(raw))],
+                )
+            )
+            texts.append([found.group(2)] if found.group(2) else [])
+        elif texts:
+            texts[-1].append(_SUB.sub(r"\1", raw))
+        else:
+            lead.append(_SUB.sub(r"\1", raw))
+    for label, words in zip(labels, texts, strict=True):
+        label.description = _clean(" ".join(words))[:MAX_DESCRIPTION] or None
+    parts = [p for p in (note, _clean(" ".join(lead))) if p]
     description = " ".join(parts)[:MAX_DESCRIPTION] or None
     cite = Citation(source_id=source_id, page=page, quote=_clean(line))
     param = Parameter(
@@ -59,6 +78,7 @@ def _parameter(page: int, source_id: str, line: str, prose: list[str]) -> tuple[
         type=ParamType.STRING,
         required=required,
         description=description,
+        enum_labels=labels or None,
         citations=[cite],
     )
     return param, marker is not None
@@ -124,9 +144,7 @@ def read_outline(
             elif current is not None:
                 line, prose, sub = current
                 label = _LABEL.match(raw)
-                if _SUB.match(raw) or (label is not None and not label.group(2)):
-                    current = (line, [*prose, _SUB.sub(r"\1", raw)], True)
-                elif sub:
+                if sub or _SUB.match(raw) or (label is not None and not label.group(2)):
                     current = (line, [*prose, raw], True)
         if strategy.parameters:
             strategies.append(strategy)
