@@ -656,7 +656,7 @@ Every item must leave `uv run ruff check .`, `uv run ruff format --check .` and
     - The lint guard is in place. No new dependency (ruff is already a dev dependency).
     Done (D54): see DECISIONS. CI is green on `ubuntu-latest` 3.11 and `windows-latest` 3.14. Follow-up:
     none known; the owner should try the PowerShell block in `docs/quickstart-roe.md` on their machine.
-55. `todo` **Prose outline, part 3: enum labels (optional `EnumValue.wire_value`, IR version bump).**
+55. `done 2027-01-01` **Prose outline, part 3: enum labels (done as a separate `enum_labels` list, no IR bump: D68).**
     (Added 2026-12-31 by the Worker, split from 54; D67 has the numbers.) Make `EnumValue.wire_value` optional (as D49
     did for strategies; bump `IR_VERSION` and add a DECISIONS entry, since it changes a field's meaning). Writers and
     lint skip a value with none. Then `read_outline` keeps the `Low:`/`Medium:` sub-lists as labelled values (today
@@ -664,6 +664,7 @@ Every item must leave `uv run ruff check .`, `uv run ruff format --check .` and
     (Saxo's `848` has LOW, MEDIUM, HIGH in its description). Acceptance: the synthetic guide's enum sub-list gives
     labelled values with no wire value; merged, the table's values get the labels; a spec with a value lacking a wire
     value still writes FIXatdl and Orchestra without it; no new dependency; green on both CI legs.
+    Done (D68): see DECISIONS. Follow-up: none known. `concord diff` does not compare `enum_labels` yet.
 54. `done 2026-12-31` (rules and app upload; enum labels are 55) **Prose outline, part 2: enum labels, table-plus-prose upload in the app, and a better parameter match.**
     (Added 2026-12-30 by the Worker, split from 53; D66 has the numbers.)
     - Make `EnumValue.wire_value` optional (as D49 did for strategies). That changes a field's meaning, so bump

@@ -6,12 +6,11 @@
 
 ## Last run
 
-**2026-12-31 (daily firing) — match a prose guide to its tag table (backlog 54, D67).** Worker added deterministic
-parameter matching for a prose outline (shared "Start / End Time" names, name words, and descriptions that name the
-parameter, only when the match is unique) and a `concord app` upload that takes a tag table plus a prose guide PDF and
-merges them offline, with a merge report. On the public Saxo pair, 18 of the guide's 41 parameters now match the table (up
-from 4) with no model; the rest are left for the model pairing. Enum labels are the next item (an IR change). No new
-dependency.
+**2027-01-01 (daily firing) — enum labels from a prose guide (backlog 55, D68).** Worker made the guide reader keep a
+parameter's named choices (for example Low, Medium, High under Urgency) with their descriptions, and merge put them on the
+tag table's matching values with citations to the guide, never replacing a label the table already has. On the public Saxo
+pair, Liquidity Seeking's three urgency levels now carry the guide's names and text. This is a new optional list in the IR
+rather than the planned optional wire value (D68 explains why); nothing existing changes. No new dependency.
 
 ## Needs owner
 

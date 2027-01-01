@@ -75,7 +75,16 @@ def test_strategies_parameters_and_flags_with_citations(tmp_path: Path) -> None:
     assert dark.parameter("Duration").description == "(DO, GTD or GTC)"
     urgency = spec.strategy("Liquidity Seeking").parameter("Urgency")
     assert urgency.citations[0].page == 3 and urgency.required
-    assert urgency.description == "Low: Passive and patient. High: Crosses the spread often."
+    assert urgency.description is None  # the sub-list is labelled values now, not prose
+    assert [(x.label, x.description) for x in urgency.enum_labels or []] == [
+        ("Low", "Passive and patient."),
+        ("High", "Crosses the spread often."),
+    ]
+    assert [(x.citations[0].page, x.citations[0].quote) for x in urgency.enum_labels or []] == [
+        (3, "Low:"),
+        (3, "o High:"),
+    ]
+    assert urgency.enum_values == []  # no wire value is invented
     assert spec.strategy("Liquidity Seeking").parameter("Max Rate").required is False  # recommended
     # nothing the guide does not state: no wire values, no tags, no enum values
     assert all(s.wire_value is None for s in spec.strategies)
@@ -330,3 +339,51 @@ def test_the_app_merges_a_table_and_a_guide(tmp_path: Path) -> None:
         )
         assert got[0] == 400
     assert not (tmp_path / "x").exists()
+
+
+def test_enum_labels_land_on_the_tables_values_and_never_replace_a_real_label() -> None:
+    from concord.ir import Citation, EnumLabel, EnumValue
+
+    def labelled(label: str, text: str | None) -> EnumLabel:
+        cite = Citation(source_id="g", page=3, quote=f"{label}:")
+        return EnumLabel(label=label, description=text, citations=[cite])
+
+    table = AlgoSpec(
+        strategies=[
+            Strategy(
+                name="LS",
+                wire_value="L",
+                parameters=[
+                    Parameter(
+                        name="Urgency",
+                        type=ParamType.STRING,
+                        fix_tag=848,
+                        enum_values=[
+                            EnumValue(wire_value="LOW", label="LOW"),
+                            EnumValue(wire_value="HIGH", label="Aggressive"),
+                            EnumValue(wire_value="MEDIUM", label="MEDIUM"),
+                        ],
+                    )
+                ],
+            )
+        ],
+        sources=[SourceDocument(id="t", title="t", kind="html")],
+    )
+    guide_param = Parameter(
+        name="Urgency",
+        type=ParamType.STRING,
+        enum_labels=[labelled("Low", "Passive."), labelled("High", "Fast."), labelled("Odd", None)],
+    )
+    extra = AlgoSpec(
+        strategies=[Strategy(name="LS", parameters=[guide_param])],
+        sources=[SourceDocument(id="g", title="g", kind="pdf")],
+    )
+    result = merge_specs(table, extra)
+    values = {e.wire_value: e for e in result.spec.strategy("LS").parameter("Urgency").enum_values}
+    assert values["LOW"].label == "Low" and values["LOW"].description == "Passive."
+    assert values["HIGH"].label == "Aggressive"  # a real label is kept, not replaced
+    assert values["HIGH"].description == "Fast."
+    assert values["MEDIUM"].label == "MEDIUM"  # the guide names no Medium here
+    assert {c.source_id for c in values["LOW"].citations} == {"g"}
+    unmatched = [r.location for r in result.review if r.reason == "merge_unmatched"]
+    assert unmatched == ["Strategy[@name='LS']/Parameter[@name='Urgency']/EnumValue[@label='Odd']"]
