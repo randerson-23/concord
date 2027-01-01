@@ -119,3 +119,32 @@ Needs owner 10.
   https://forum.fixtrading.org/t/broker-dealers-actively-supporting-fixatdl/1477,
   https://www.fixsim.com/userguide/algotickets
 - Next check: 2027-01-02 (unchanged).
+
+## 2027-01-01 (scheduled competitive check, a day early)
+
+- **Orchestra 1.1:** still not final. The RC3 public comment period ran to 2026-08-21, and the forum says issues
+  raised go into a future RC4. No RC4, beta or final found. Concord keeps writing Orchestra 1.0
+  (namespace `.../2020/...`) and reads both. Nothing to do until a beta appears.
+  (https://forum.fixtrading.org/t/public-comment-period-orchestra-version-1-1-rc3/18113,
+  https://www.fixtrading.org/standards/fix-orchestra-standard)
+- **Still no PDF-to-FIXatdl converter found.** Existing tools render or validate FIXatdl:
+  - atdl4j, open source;
+  - AtdlTools, a free validator;
+  - Ullink UL AMS, which brokers use to publish.
+  None turns a PDF into FIXatdl.
+- **New to this file: Imandra Connectivity.** This is the closest adjacent competitor on the rules-of-engagement
+  side.
+  - They encode RoE documents in their own formal language (Imandra Protocol Language, IPL).
+  - They generate onboarding and certification test packs from it.
+  - They sell "FIX Wizard", an LLM assistant over a "digital twin" of a FIX gateway (launched 2024-04).
+  - Itiviti partnered with them in 2020.
+  - Their model is proprietary and hosted, and made by them as a service. Concord's differences:
+    - its output is the open standards (FIXatdl and Orchestra);
+    - every fact is cited to a page;
+    - it runs on the desk's own machine, offline.
+  - Worth one line in any pitch: "Orchestra, not a proprietary model". Their site does not say whether they
+    import Orchestra.
+  (https://www.imandra.ai/connectivity,
+  https://www.thetradenews.com/imandra-launches-new-ai-assistant-for-fix-connectivity-suite/,
+  https://prnewswire.com/news-releases/itiviti-partners-with-ai-innovator-imandra-to-integrate-machine-learning-into-client-onboarding-and-testing-tools-300995990.html)
+- Next check: 2027-01-16.
