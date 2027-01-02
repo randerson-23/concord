@@ -656,6 +656,59 @@ Every item must leave `uv run ruff check .`, `uv run ruff format --check .` and
     - The lint guard is in place. No new dependency (ruff is already a dev dependency).
     Done (D54): see DECISIONS. CI is green on `ubuntu-latest` 3.11 and `windows-latest` 3.14. Follow-up:
     none known; the owner should try the PowerShell block in `docs/quickstart-roe.md` on their machine.
+56. `todo` **`concord app`: "Try a sample": every job on built-in synthetic files, one click each.**
+    (Added 2027-01-02.) `concord app` now does six jobs:
+    - convert an algo PDF or HTML;
+    - convert rules of engagement;
+    - combine one broker's several files;
+    - table plus prose guide;
+    - check a FIXatdl against its PDF;
+    - doctor or diff of FIXatdl files.
+    The owner has not yet run any of them. The honest first try at a desk must not need a broker
+    document at all: hard rule 1 means nothing from a real spec comes back to us, and item 2 is still
+    open. A sample button per job lets the owner (or a prospect in a demo) see every result page in a
+    minute, offline, on files that we wrote. It is also the demo the owner asked for (2026-11-08), now
+    inside the product.
+    Do this:
+    - Add `concord.samples`, a module of **synthetic** inputs built in code, with no third-party text.
+      Move the builders the tests already use into it, and have the tests import from there (one
+      fixture, many uses):
+      - `tests/test_app_server.py:algo_pdf`;
+      - `tests/test_diagnose.py:many_fields_pdf` and `prose_pdf`;
+      - the item 50 one-strategy HTML builder;
+      - the item 53 outline PDF builder;
+      - `tests/fixtures/fixatdl/example_broker.xml` (ours), read via `importlib.resources`. Move it
+        under `src/concord/samples/` and make sure the wheel includes it.
+      Add what is missing:
+      - a FIXatdl with 3 planted doctor findings;
+      - a v1/v2 FIXatdl pair with one breaking and one non-breaking change;
+      - a FIXatdl that mismatches `algo_pdf` in one enum value, for `check`.
+      Every sample says in its own text "Synthetic sample written by Concord. Not a real broker
+      specification."
+    - In the app, add a **Samples** section under the two forms, with one button per job. Each is a
+      POST to `/sample?t=...` with form field `job`, and runs the same code path as a real upload on the
+      sample bytes.
+      - The results are stored like any conversion, with `meta.json` `"sample": true`.
+      - The index marks sample runs (for example "sample" after the name).
+      - An unknown `job` gives 400.
+    - `concord demo samples --out DIR` (beside `demo saxo`) writes every sample's result folder and one
+      `index.html` linking them. The output is byte-identical over two runs. This gives the owner a
+      folder to zip and show.
+    - `docs/demo.md`: add a short "On your own PC, no documents needed" section. It says `uv run
+      concord app`, then click any sample.
+    Acceptance:
+    - Via `handle`, each `job` gives a 303 to a result page, and the page shows the expected headline:
+      - algo: 2 strategies;
+      - RoE: fields and audit;
+      - combine: per-file rows;
+      - guide merge: a merge report with matched parameters;
+      - check: 1 finding `enum_missing_in_atdl` (or whichever kind the planted change is);
+      - doctor: 3 findings;
+      - diff: 1 breaking and 1 other.
+    - Every test that used the moved builders still passes unchanged in what it asserts.
+    - `concord demo samples` is deterministic (two runs, same bytes), and no sample text contains a
+      real broker's name. Add a test with a small deny-list of the corpus publishers' names.
+    - Runs inside `no_network()`. No new dependency. Green on both CI legs.
 55. `done 2027-01-01` **Prose outline, part 3: enum labels (done as a separate `enum_labels` list, no IR bump: D68).**
     (Added 2026-12-31 by the Worker, split from 54; D67 has the numbers.) Make `EnumValue.wire_value` optional (as D49
     did for strategies; bump `IR_VERSION` and add a DECISIONS entry, since it changes a field's meaning). Writers and
